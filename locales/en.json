@@ -711,7 +711,11 @@
     "recordingSaveFailed": "Recording could not be saved.",
     "recordingError": "Recording encountered an error.",
     "preparingStream": "Preparing stream",
-    "micLabel": "Mic"
+    "micLabel": "Mic",
+    "recordingUnsupported": "This browser cannot record. Try the latest Chrome or Edge.",
+    "recordingAudioUnavailable": "Audio could not be captured, so the recording continues without sound.",
+    "recordingEncoderUnavailable": "The recording encoder could not start. Lower the recording bitrate or set it to Automatic.",
+    "recordingVisibilityInterrupted": "Recording can stall while this tab is in the background. Keep it in front."
   },
   "sidebar": {
     "title": "Sidebar",

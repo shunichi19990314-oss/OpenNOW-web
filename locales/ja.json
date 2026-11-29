@@ -708,7 +708,11 @@
     "recordingSaveFailed": "録画を保存できませんでした。",
     "recordingError": "録画中にエラーが発生しました。",
     "preparingStream": "ストリームを準備しています",
-    "micLabel": "マイク"
+    "micLabel": "マイク",
+    "recordingUnsupported": "このブラウザは録画に対応していません。Chrome / Edge の最新版でお試しください。",
+    "recordingAudioUnavailable": "音声を取得できなかったため、映像のみで録画します。",
+    "recordingEncoderUnavailable": "録画エンコーダを開始できませんでした。録画ビットレートを下げるか、設定で「自動」を選んでください。",
+    "recordingVisibilityInterrupted": "タブが非表示になっている間は録画が止まることがあります。このタブを前面に保ってください。"
   },
   "sidebar": {
     "title": "サイドバー",

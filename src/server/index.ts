@@ -21,7 +21,17 @@ app.use((request, response, next) => {
   response.setHeader("Referrer-Policy", "same-origin");
   response.setHeader("X-Content-Type-Options", "nosniff");
   response.setHeader("X-Frame-Options", "DENY");
-  response.setHeader("Permissions-Policy", "microphone=(self), fullscreen=(self), camera=()");
+  // `display-capture` gates `getDisplayMedia()` and, in Chromium, the
+  // MediaRecorder capture path the recorder uses. With the header spelling out
+  // an allowlist and leaving `display-capture` out, the browser applies the
+  // *default* allowlist, which is `self` — but a missing directive is also the
+  // classic cause of `NotAllowedError` from a capture call inside an iframe or
+  // a proxied preview host. Naming it, plus `microphone`, keeps every capture
+  // the app actually performs explicitly permitted instead of implicit.
+  response.setHeader(
+    "Permissions-Policy",
+    "microphone=(self), display-capture=(self), fullscreen=(self), camera=(), geolocation=(), payment=()",
+  );
   if (process.env.NODE_ENV === "production") {
     response.setHeader(
       "Content-Security-Policy",

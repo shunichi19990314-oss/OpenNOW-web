@@ -143,9 +143,154 @@ async function connectSignaling(payload: SignalingConnectRequest): Promise<void>
   });
 }
 
+/**
+ * Capture persistence.
+ *
+ * Recordings used to live only in these arrays. The MediaRecorder output was
+ * collected into a Blob and handed a `URL.createObjectURL()` path, so the clip
+ * played fine until the tab was reloaded — then it was gone, with no warning.
+ * "Screen recording does not work" is what that looks like from the outside.
+ *
+ * A clip is written to IndexedDB as soon as it finishes, and the list is read
+ * back on start-up, so captures survive a reload. IndexedDB (not localStorage)
+ * because a few minutes of 1080p is far past the ~5 MB string quota, and unlike
+ * a blob URL its entries outlive the document that made them.
+ */
+const CAPTURE_DB_NAME = "opennow.captures";
+const CAPTURE_DB_VERSION = 1;
+const RECORDING_STORE = "recordings";
+const SCREENSHOT_STORE = "screenshots";
+
+let captureDbPromise: Promise<IDBDatabase | null> | null = null;
+
+function captureDb(): Promise<IDBDatabase | null> {
+  if (captureDbPromise) return captureDbPromise;
+  if (typeof indexedDB === "undefined") return Promise.resolve(null);
+  captureDbPromise = new Promise((resolve) => {
+    let request: IDBOpenDBRequest;
+    try {
+      request = indexedDB.open(CAPTURE_DB_NAME, CAPTURE_DB_VERSION);
+    } catch {
+      resolve(null);
+      return;
+    }
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(RECORDING_STORE)) db.createObjectStore(RECORDING_STORE, { keyPath: "id" });
+      if (!db.objectStoreNames.contains(SCREENSHOT_STORE)) db.createObjectStore(SCREENSHOT_STORE, { keyPath: "id" });
+    };
+    request.onsuccess = () => resolve(request.result);
+    // Private-mode browsers reject the open outright; captures then degrade to
+    // session-only instead of breaking the page.
+    request.onerror = () => resolve(null);
+    request.onblocked = () => resolve(null);
+  });
+  return captureDbPromise;
+}
+
+async function putCapture<T>(store: string, value: T): Promise<void> {
+  const db = await captureDb();
+  if (!db) return;
+  await new Promise<void>((resolve) => {
+    try {
+      const transaction = db.transaction(store, "readwrite");
+      transaction.objectStore(store).put(value);
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => resolve();
+      transaction.onabort = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+async function deleteCapture(store: string, id: string): Promise<void> {
+  const db = await captureDb();
+  if (!db) return;
+  await new Promise<void>((resolve) => {
+    try {
+      const transaction = db.transaction(store, "readwrite");
+      transaction.objectStore(store).delete(id);
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+async function readCaptures<T>(store: string): Promise<T[]> {
+  const db = await captureDb();
+  if (!db) return [];
+  return new Promise<T[]>((resolve) => {
+    try {
+      const transaction = db.transaction(store, "readonly");
+      const request = transaction.objectStore(store).getAll();
+      request.onsuccess = () => resolve((request.result as T[]) ?? []);
+      request.onerror = () => resolve([]);
+    } catch {
+      resolve([]);
+    }
+  });
+}
+
 const screenshots: ScreenshotEntry[] = [];
 const recordings: RecordingEntry[] = [];
+interface StoredRecording {
+  id: string;
+  fileName: string;
+  createdAtMs: number;
+  durationMs: number;
+  gameTitle?: string;
+  thumbnailDataUrl?: string;
+  mimeType: string;
+  blob: Blob;
+}
 const recordingChunks = new Map<string, { mimeType: string; chunks: ArrayBuffer[] }>();
+
+/** Blob-backed clips: the object URL is created once and reused by the list. */
+const recordingBlobUrls = new Map<string, string>();
+
+function toRecordingEntry(stored: StoredRecording, filePath: string): RecordingEntry {
+  return {
+    id: stored.id,
+    fileName: stored.fileName,
+    filePath,
+    createdAtMs: stored.createdAtMs,
+    sizeBytes: stored.blob.size,
+    durationMs: stored.durationMs,
+    gameTitle: stored.gameTitle,
+    thumbnailDataUrl: stored.thumbnailDataUrl,
+  };
+}
+
+// Restore captures from the previous session. Runs once, in the background, so
+// nothing on start-up waits for it; the lists are small and already sorted.
+let capturesRestored: Promise<void> | null = null;
+function restoreCaptures(): Promise<void> {
+  if (capturesRestored) return capturesRestored;
+  capturesRestored = (async () => {
+    const [storedRecordings, storedScreenshots] = await Promise.all([
+      readCaptures<StoredRecording>(RECORDING_STORE),
+      readCaptures<ScreenshotEntry>(SCREENSHOT_STORE),
+    ]);
+    for (const stored of storedRecordings) {
+      if (recordings.some((entry) => entry.id === stored.id)) continue;
+      const url = URL.createObjectURL(stored.blob);
+      recordingBlobUrls.set(stored.id, url);
+      recordings.push(toRecordingEntry(stored, url));
+    }
+    for (const shot of storedScreenshots) {
+      if (!screenshots.some((entry) => entry.id === shot.id)) screenshots.push(shot);
+    }
+    const newestFirst = (left: { createdAtMs: number }, right: { createdAtMs: number }): number =>
+      right.createdAtMs - left.createdAtMs;
+    recordings.sort(newestFirst);
+    screenshots.sort(newestFirst);
+  })();
+  return capturesRestored;
+}
+void restoreCaptures();
 const updaterState = {
   status: "disabled" as const,
   currentVersion: "0.5.1-web",
@@ -332,26 +477,74 @@ const bridge: OpenNowApi = {
     const id = crypto.randomUUID();
     const entry: ScreenshotEntry = { id, fileName: `${input.gameTitle ?? "OpenNOW"}-${Date.now()}.png`, filePath: id, createdAtMs: Date.now(), sizeBytes: input.dataUrl.length, dataUrl: input.dataUrl };
     screenshots.unshift(entry);
+    void putCapture(SCREENSHOT_STORE, entry);
     return entry;
   },
-  listScreenshots: async () => screenshots,
-  deleteScreenshot: async (input) => { const index = screenshots.findIndex((item) => item.id === input.id); if (index >= 0) screenshots.splice(index, 1); },
+  listScreenshots: async () => { await restoreCaptures(); return screenshots; },
+  deleteScreenshot: async (input) => {
+    const index = screenshots.findIndex((item) => item.id === input.id);
+    if (index >= 0) screenshots.splice(index, 1);
+    await deleteCapture(SCREENSHOT_STORE, input.id);
+  },
   saveScreenshotAs: async (input) => { const item = screenshots.find((entry) => entry.id === input.id); if (!item) return { saved: false }; const anchor = document.createElement("a"); anchor.href = item.dataUrl; anchor.download = item.fileName; anchor.click(); return { saved: true, filePath: item.fileName }; },
   onTriggerScreenshot: () => () => {},
   onExternalEscape: () => () => {},
   openExternalUrl: async (url) => { const parsed = new URL(url); if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("サポートされていない外部 URL です。"); window.open(parsed.toString(), "_blank", "noopener,noreferrer"); },
   beginRecording: async (input) => { const recordingId = crypto.randomUUID(); recordingChunks.set(recordingId, { mimeType: input.mimeType, chunks: [] }); return { recordingId }; },
   sendRecordingChunk: async (input) => { recordingChunks.get(input.recordingId)?.chunks.push(input.chunk); },
-  finishRecording: async (input) => { const pending = recordingChunks.get(input.recordingId); if (!pending) throw new Error("録画が見つかりません。"); const blob = new Blob(pending.chunks, { type: pending.mimeType }); const entry: RecordingEntry = { id: input.recordingId, fileName: `${input.gameTitle ?? "OpenNOW"}-${Date.now()}.webm`, filePath: URL.createObjectURL(blob), createdAtMs: Date.now(), sizeBytes: blob.size, durationMs: input.durationMs, gameTitle: input.gameTitle, thumbnailDataUrl: input.thumbnailDataUrl }; recordings.unshift(entry); recordingChunks.delete(input.recordingId); return entry; },
+  finishRecording: async (input) => {
+    const pending = recordingChunks.get(input.recordingId);
+    if (!pending) throw new Error("録画が見つかりません。");
+    if (pending.chunks.length === 0) throw new Error("録画データが空です。");
+    const blob = new Blob(pending.chunks, { type: pending.mimeType || "video/webm" });
+    // The extension follows the mime the browser actually encoded; labelling an
+    // MP4 capture ".webm" makes the downloaded file refuse to open.
+    const extension = pending.mimeType.includes("mp4") ? "mp4" : "webm";
+    const stored: StoredRecording = {
+      id: input.recordingId,
+      fileName: `${input.gameTitle ?? "OpenNOW"}-${Date.now()}.${extension}`,
+      createdAtMs: Date.now(),
+      durationMs: input.durationMs,
+      gameTitle: input.gameTitle,
+      thumbnailDataUrl: input.thumbnailDataUrl,
+      mimeType: pending.mimeType || "video/webm",
+      blob,
+    };
+    const filePath = URL.createObjectURL(blob);
+    recordingBlobUrls.set(stored.id, filePath);
+    const entry = toRecordingEntry(stored, filePath);
+    recordings.unshift(entry);
+    recordingChunks.delete(input.recordingId);
+    // Persist in the background: a big clip can take a moment to write, and the
+    // caller needs its entry as soon as the recorder stops.
+    void putCapture(RECORDING_STORE, stored);
+    return entry;
+  },
   abortRecording: async (input) => { recordingChunks.delete(input.recordingId); },
-  listRecordings: async () => recordings,
-  deleteRecording: async (input) => { const index = recordings.findIndex((item) => item.id === input.id); if (index >= 0) { URL.revokeObjectURL(recordings[index].filePath); recordings.splice(index, 1); } },
+  listRecordings: async () => { await restoreCaptures(); return recordings; },
+  deleteRecording: async (input) => {
+    const index = recordings.findIndex((item) => item.id === input.id);
+    if (index >= 0) {
+      URL.revokeObjectURL(recordings[index].filePath);
+      recordings.splice(index, 1);
+    }
+    recordingBlobUrls.delete(input.id);
+    await deleteCapture(RECORDING_STORE, input.id);
+  },
   showRecordingInFolder: async () => {},
-  listMediaByGame: async (input = {}) => ({ screenshots: screenshots.filter((item) => !input.gameTitle || item.fileName.includes(input.gameTitle)), videos: recordings.filter((item) => !input.gameTitle || item.gameTitle === input.gameTitle) }),
+  listMediaByGame: async (input = {}) => { await restoreCaptures(); return ({ screenshots: screenshots.filter((item) => !input.gameTitle || item.fileName.includes(input.gameTitle)), videos: recordings.filter((item) => !input.gameTitle || item.gameTitle === input.gameTitle) }); },
   getMediaThumbnail: async (input) => screenshots.find((item) => item.filePath === input.filePath)?.dataUrl ?? recordings.find((item) => item.filePath === input.filePath)?.thumbnailDataUrl ?? null,
   showMediaInFolder: async () => {},
   getMediaPlaybackUrl: async (input) => recordings.find((item) => item.filePath === input.filePath)?.filePath ?? null,
-  deleteMediaFile: async (input) => { const index = recordings.findIndex((item) => item.filePath === input.filePath); if (index >= 0) recordings.splice(index, 1); return { ok: index >= 0 }; },
+  deleteMediaFile: async (input) => {
+    const index = recordings.findIndex((item) => item.filePath === input.filePath);
+    if (index < 0) return { ok: false };
+    const [removed] = recordings.splice(index, 1);
+    URL.revokeObjectURL(removed.filePath);
+    recordingBlobUrls.delete(removed.id);
+    await deleteCapture(RECORDING_STORE, removed.id);
+    return { ok: true };
+  },
   regenMediaThumbnail: async (input) => ({ ok: true, thumbnailDataUrl: recordings.find((item) => item.filePath === input.filePath)?.thumbnailDataUrl ?? null }),
   deleteCache: async () => { localStorage.removeItem("opennow.catalog.snapshot.v1"); },
   fetchPrintedWasteQueue: async () => ({}),

@@ -1,4 +1,4 @@
-import { Download, Film, Image as ImageIcon, Trash2 } from "lucide-react";
+import { Download, Film, Image as ImageIcon, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type JSX } from "react";
 import { AnimatePresence, m } from "motion/react";
 
@@ -32,6 +32,10 @@ export function MediaPage(): JSX.Element {
   const [error, setError] = useState(false);
   const [filter, setFilter] = useState<MediaFilter>("all");
   const [pendingDelete, setPendingDelete] = useState<MediaItem | null>(null);
+  // Clicking a recording used to open the blob URL in a new tab, which browsers
+  // often download instead of play (the blob has no filename). A player in the
+  // page is the only way to actually watch a clip back and confirm it recorded.
+  const [watching, setWatching] = useState<MediaItem | null>(null);
 
   const load = useCallback(async (isCancelled: () => boolean = () => false): Promise<void> => {
     setLoading(true);
@@ -174,6 +178,13 @@ export function MediaPage(): JSX.Element {
                     target="_blank"
                     rel="noreferrer"
                     aria-label={t("media.openCapture", { name: item.fileName })}
+                    onClick={(event) => {
+                      // Keep blob-URL recordings in the page instead of letting
+                      // the browser navigate to (or download) the raw blob.
+                      if (item.kind !== "recording") return;
+                      event.preventDefault();
+                      setWatching(item);
+                    }}
                   >
                     {item.thumbnailUrl ? (
                       <img src={item.thumbnailUrl} alt="" loading="lazy" />
@@ -263,6 +274,29 @@ export function MediaPage(): JSX.Element {
           </m.div>
         )}
       </AnimatePresence>
+      {watching && (
+        <div
+          className="media-player-backdrop"
+          role="presentation"
+          onMouseDown={(event) => { if (event.target === event.currentTarget) setWatching(null); }}
+        >
+          <div className="media-player" role="dialog" aria-modal="true" aria-label={watching.fileName}>
+            <div className="media-player-head">
+              <span className="media-player-name" title={watching.fileName}>{watching.fileName}</span>
+              <button
+                type="button"
+                className="media-card-action"
+                onClick={() => setWatching(null)}
+                title={t("app.actions.close")}
+                aria-label={t("app.actions.close")}
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+            </div>
+            <video className="media-player-video" src={watching.filePath} controls autoPlay playsInline />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
