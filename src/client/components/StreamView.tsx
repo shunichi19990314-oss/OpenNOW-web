@@ -17,6 +17,14 @@ import { formatShortcutForDisplay, isShortcutMatch, normalizeShortcut, shortcutF
 import { addStreamShortcutActionListener } from "../streamShortcutActions";
 import { useMicMeter } from "../hooks/useMicMeter";
 import { formatElapsed } from "../utils/timeFormat";
+
+import {
+  isRecordingInterruptedByVisibility,
+  isRecordingSupported,
+  recordingBlockerKey,
+  resolveVideoBitsPerSecond,
+  selectRecordingMimeType,
+} from "../lib/recordingSupport";
 import { useTranslation } from "../i18n";
 import { controllerButton, readControllerGamepadButtons } from "../utils/controllerGamepad";
 import { formatFileSize, formatSessionTimeRemaining, formatWarningSeconds } from "./stream/streamFormatters";
@@ -728,40 +736,60 @@ export function StreamView({
       return;
     }
 
+    // The two APIs the recorder is built on. Checked up front so a browser
+    // without them reports that, instead of throwing inside the recorder.
+    if (!isRecordingSupported()) {
+      setRecordingError(t(recordingBlockerKey("unsupported")));
+      return;
+    }
+
     const stream = video.srcObject as MediaStream;
-    const mimeTypes = [
-      "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
-      "video/mp4;codecs=avc1",
-      "video/mp4",
-      "video/webm;codecs=h264",
-      "video/webm;codecs=vp8",
-      "video/webm",
-    ];
-    const mimeType = mimeTypes.find((m) => MediaRecorder.isTypeSupported(m)) ?? "video/webm";
-    setUsedMimeType(mimeType);
-
-    // Build a composed MediaStream: video tracks + mixed audio (game + mic)
-    const audioCtx = new AudioContext();
-    audioCtxRef.current = audioCtx;
-    const audioDest = audioCtx.createMediaStreamDestination();
-
-    // Wire game audio (from the <audio> element's srcObject)
-    const audioEl = localAudioRef.current;
-    const gameAudioStream = audioEl?.srcObject instanceof MediaStream ? audioEl.srcObject : null;
-    if (gameAudioStream && gameAudioStream.getAudioTracks().length > 0) {
-      audioCtx.createMediaStreamSource(gameAudioStream).connect(audioDest);
+    const videoTracks = stream.getVideoTracks().filter((track) => track.readyState === "live");
+    if (videoTracks.length === 0) {
+      setRecordingError(t(recordingBlockerKey("streamNotReady")));
+      return;
     }
 
-    // Wire microphone (if active)
-    if (micTrack && micTrack.readyState === "live") {
-      const micStream = new MediaStream([micTrack]);
-      audioCtx.createMediaStreamSource(micStream).connect(audioDest);
+    const selection = selectRecordingMimeType();
+    const mimeType = selection.mimeType;
+    setUsedMimeType(mimeType || "browser default");
+
+    // Build a composed MediaStream: video tracks + mixed audio (game + mic).
+    // Audio is best-effort: a browser that refuses to open an AudioContext, or
+    // a capture with no audio tracks at all, used to abort the whole recording.
+    // A silent clip is far better than "recording doesn't work".
+    let audioCtx: AudioContext | null = null;
+    let audioTrack: MediaStreamTrack | null = null;
+    try {
+      audioCtx = new AudioContext();
+      const audioDest = audioCtx.createMediaStreamDestination();
+
+      // Wire game audio (from the <audio> element's srcObject)
+      const audioEl = localAudioRef.current;
+      const gameAudioStream = audioEl?.srcObject instanceof MediaStream ? audioEl.srcObject : null;
+      if (gameAudioStream && gameAudioStream.getAudioTracks().length > 0) {
+        audioCtx.createMediaStreamSource(gameAudioStream).connect(audioDest);
+      }
+
+      // Wire microphone (if active)
+      if (micTrack && micTrack.readyState === "live") {
+        const micStream = new MediaStream([micTrack]);
+        audioCtx.createMediaStreamSource(micStream).connect(audioDest);
+      }
+
+      audioCtxRef.current = audioCtx;
+      audioTrack = audioDest.stream.getAudioTracks()[0] ?? null;
+    } catch (error) {
+      console.warn("[StreamView] Recording without audio:", error);
+      audioCtx?.close().catch(() => undefined);
+      audioCtx = null;
+      audioCtxRef.current = null;
+      setRecordingError(t(recordingBlockerKey("audioUnavailable")));
     }
 
-    // Compose: video tracks from the video element + mixed audio destination track
     const composed = new MediaStream([
-      ...stream.getVideoTracks(),
-      ...audioDest.stream.getAudioTracks(),
+      ...videoTracks,
+      ...(audioTrack ? [audioTrack] : []),
     ]);
 
     let recordingId: string;
@@ -770,11 +798,17 @@ export function StreamView({
       recordingId = result.recordingId;
     } catch (error) {
       console.error("[StreamView] Failed to begin recording:", error);
-      audioCtx.close().catch(() => undefined);
+      audioCtx?.close().catch(() => undefined);
       audioCtxRef.current = null;
       setRecordingError(t("stream.recordingStartFailed"));
       return;
     }
+
+    const videoBitsPerSecond = resolveVideoBitsPerSecond(
+      recordingBitrateMbps,
+      video.videoWidth,
+      video.videoHeight,
+    );
 
     recordingIdRef.current = recordingId;
     thumbnailDataUrlRef.current = null;
@@ -787,11 +821,35 @@ export function StreamView({
     }, 500);
 
     let isFirstChunk = true;
-    const recorderOptions: MediaRecorderOptions = { mimeType };
-    if (recordingBitrateMbps !== null) {
-      recorderOptions.videoBitsPerSecond = Math.max(1, Math.min(200, Math.round(recordingBitrateMbps))) * 1_000_000;
+    // Only pass `mimeType` when one actually matched: handing the constructor
+    // an unsupported explicit type is what raises `NotSupportedError`, and the
+    // fallback path deliberately leaves the choice to the browser.
+    const recorderOptions: MediaRecorderOptions = {};
+    if (mimeType) recorderOptions.mimeType = mimeType;
+    if (videoBitsPerSecond !== undefined) recorderOptions.videoBitsPerSecond = videoBitsPerSecond;
+
+    // The constructor throws for a mime type the encoder refuses even when
+    // `isTypeSupported` said yes (it ignores the bitrate/resolution pairing).
+    // A retry with no options at all lets the browser pick a working default.
+    let recorder: MediaRecorder;
+    try {
+      recorder = new MediaRecorder(composed, recorderOptions);
+    } catch (error) {
+      console.warn("[StreamView] MediaRecorder rejected the chosen settings, retrying with defaults:", error);
+      try {
+        recorder = new MediaRecorder(composed);
+        setUsedMimeType("browser default");
+      } catch (retryError) {
+        console.error("[StreamView] MediaRecorder could not be constructed:", retryError);
+        setUsedMimeType(null);
+        void window.openNow.abortRecording({ recordingId });
+        audioCtx?.close().catch(() => undefined);
+        audioCtxRef.current = null;
+        setIsRecording(false);
+        setRecordingError(t(recordingBlockerKey("encoderRefused")));
+        return;
+      }
     }
-    const recorder = new MediaRecorder(composed, recorderOptions);
 
     recorder.ondataavailable = (e: BlobEvent) => {
       if (!e.data || e.data.size === 0) return;
@@ -884,8 +942,43 @@ export function StreamView({
     };
 
     mediaRecorderRef.current = recorder;
-    recorder.start(2000);
+
+    // `start()` can throw on a stream whose track ended between the checks above
+    // and this line (common right after a reconnect). Leaving the UI in the
+    // "recording" state with a dead recorder is what made the stop button do
+    // nothing, so unwind everything and say why.
+    try {
+      recorder.start(2000);
+    } catch (error) {
+      console.error("[StreamView] Failed to start the recorder:", error);
+      window.clearInterval(recordingTimerRef.current);
+      recordingTimerRef.current = undefined;
+      mediaRecorderRef.current = null;
+      recordingIdRef.current = null;
+      setIsRecording(false);
+      setUsedMimeType(null);
+      audioCtx?.close().catch(() => undefined);
+      audioCtxRef.current = null;
+      if (recordingId) {
+        void window.openNow.abortRecording({ recordingId });
+      }
+      setRecordingError(t(recordingBlockerKey("encoderRefused")));
+    }
   }, [gameTitle, isRecording, micTrack, recordingApiAvailable, recordingBitrateMbps]);
+
+  // A hidden tab throttles the flush timer (and some browsers pause the media
+  // pipeline outright), which shows up as a clip with a silent gap. Say so
+  // instead of letting the visitor discover it in the saved file.
+  useEffect(() => {
+    if (!isRecording || typeof document === "undefined") return undefined;
+    const onVisibilityChange = (): void => {
+      if (isRecordingInterruptedByVisibility(document.visibilityState)) {
+        setRecordingError(t("stream.recordingVisibilityInterrupted"));
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, [isRecording, t]);
 
   // Cleanup: abort any active recording on unmount
   useEffect(() => {
@@ -1896,11 +1989,14 @@ export function StreamView({
                         ? t("stream.recordingWithElapsed", { elapsed: formatElapsed(Math.round(recordingDurationMs / 1000)) })
                         : t("stream.record")}
                     </span>
+                    {/* Not `disabled`: a dead button gives the visitor nothing to
+                        act on. Pressing it reports *why* recording cannot start
+                        (unsupported browser, stream not ready, missing API). */}
                     <button
                       type="button"
                       className="sidebar-button sidebar-screenshot-button"
                       onClick={() => { void toggleRecording(); }}
-                      disabled={!recordingApiAvailable}
+                      aria-disabled={!recordingApiAvailable && !isRecording}
                     >
                       {isRecording ? <Square size={14} /> : <Circle size={14} />}
                       <span>{isRecording ? t("stream.stop") : t("stream.start")}</span>

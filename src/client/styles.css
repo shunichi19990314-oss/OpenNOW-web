@@ -15426,3 +15426,73 @@ body {
 .game-details-kicker {
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7);
 }
+
+/* ======================================================
+   CAPTURE PLAYBACK
+   The Captures page linked every card to its raw blob URL and let the browser
+   decide what to do with it. For a recording that is usually a download of a
+   nameless blob, so there was no way to check a clip actually recorded. This
+   is the in-page player it opens instead.
+   ====================================================== */
+
+.media-player-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 3400;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  background: rgba(2, 3, 4, 0.82);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.media-player {
+  width: min(1100px, 100%);
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--panel-border-solid);
+  background: var(--panel);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+.media-player-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px 10px 16px;
+  border-bottom: 1px solid var(--panel-border);
+}
+
+.media-player-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.media-player-video {
+  display: block;
+  width: 100%;
+  /* Never taller than the viewport leaves room for: the controls must stay
+     reachable on a laptop screen without scrolling. */
+  max-height: calc(100vh - 160px);
+  background: #000;
+}
+
+@media (max-width: 640px) {
+  .media-player-backdrop {
+    padding: 12px;
+  }
+
+  .media-player-video {
+    max-height: calc(100vh - 120px);
+  }
+}
