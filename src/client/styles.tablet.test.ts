@@ -31,6 +31,38 @@ const tabletRoot = postcss.parse(
   cssSource.slice(cssSource.lastIndexOf("/* ====", cssSource.indexOf(TOUCH_SECTION))),
 );
 
+/**
+ * Any `@media` that gates on a finger being able to reach the screen.
+ *
+ * `(any-pointer: coarse)` matters as much as `(pointer: coarse)`: a touch-screen
+ * laptop reports `pointer: fine` for its mouse, so gating only on the stricter
+ * query left every touch affordance switched off on the very machines that
+ * prompted the report.
+ */
+const TOUCH_MEDIA_NEEDLES = ["(pointer: coarse)", "(any-pointer: coarse)"];
+
+function touchRules(): Rule[] {
+  return TOUCH_MEDIA_NEEDLES.flatMap((needle) => rulesInMedia(needle));
+}
+
+function touchSelectors(): string[] {
+  return touchRules().flatMap(selectorList);
+}
+
+/** Rules whose media query is *only* the stricter pointer query. */
+function coarseOnlyRules(): Rule[] {
+  return tabletRoot.nodes
+    .filter((node): node is AtRule => node.type === "atrule" && node.params.includes("pointer"))
+    .filter((atRule) => !atRule.params.includes("any-pointer: coarse"))
+    .flatMap((atRule) => {
+      const rules: Rule[] = [];
+      atRule.walkRules((rule) => {
+        rules.push(rule);
+      });
+      return rules;
+    });
+}
+
 /** Every rule inside a `@media` whose params contain `needle`. */
 function rulesInMedia(needle: string): Rule[] {
   const found: Rule[] = [];
@@ -78,7 +110,7 @@ function declarations(
 
 describe("tablet: focus zoom", () => {
   it("raises every text field to the 16px no-zoom floor", () => {
-    const coarseRules = rulesInMedia("(pointer: coarse)");
+    const coarseRules = touchRules();
     const rule = coarseRules.find((candidate) => candidate.selector.includes("textarea"));
     expect(rule).toBeDefined();
 
@@ -104,10 +136,10 @@ describe("tablet: focus zoom", () => {
   });
 
   it("grows the search pill to hold the larger line box", () => {
-    const selectors = selectorsInMedia("(pointer: coarse)");
+    const selectors = touchSelectors();
     expect(selectors).toContain(".app-header-search");
     const map = new Map<string, string>();
-    rulesInMedia("(pointer: coarse)")
+    touchRules()
       .filter((rule) => rule.selector.includes(".app-header-search"))
       .forEach((rule) => {
         rule.walkDecls((decl) => {
@@ -143,7 +175,7 @@ describe("tablet: touch targets", () => {
     // The launch control. `opacity: 0; pointer-events: none` until `:hover`
     // meant a tap could never start a game on a tablet — the whole report in
     // one rule.
-    const coarseRules = rulesInMedia("(pointer: coarse)");
+    const coarseRules = touchRules();
     const playRule = coarseRules.find((rule) =>
       selectorList(rule).includes(".game-card .game-card-play-button"),
     );
@@ -170,7 +202,7 @@ describe("tablet: touch targets", () => {
   });
 
   it("gives the small controls the 44px floor", () => {
-    const selectors = selectorsInMedia("(pointer: coarse)");
+    const selectors = touchSelectors();
     // The controls that were 28-34px on desktop.
     for (const selector of [".media-card-action", ".library-quick-chip", ".game-details-close"]) {
       expect(selectors).toContain(selector);
@@ -182,7 +214,7 @@ describe("tablet: touch targets", () => {
     // selector, which is the whole point.
     const thumb = declarations(".settings-slider::-webkit-slider-thumb", root, true);
     expect(thumb.get("width")).toBe("16px"); // the desktop size, unchanged
-    const coarse = rulesInMedia("(pointer: coarse)").find((rule) =>
+    const coarse = touchRules().find((rule) =>
       rule.selector.includes(".settings-slider::-webkit-slider-thumb"),
     );
     expect(coarse).toBeDefined();
@@ -293,9 +325,94 @@ describe("tablet: dialog height", () => {
   });
 });
 
+describe("touch-screen laptop", () => {
+  it("matches every touch rule through `any-pointer: coarse`", () => {
+    // A laptop with a touchscreen reports `pointer: fine` (its trackpad is the
+    // primary pointer), so `(pointer: coarse)` alone never fired there and none
+    // of the touch affordances applied. Every touch block has to carry both
+    // queries, or one of them is silently desktop-only again.
+    expect(coarseOnlyRules()).toEqual([]);
+  });
+
+  it("still leaves mouse-only machines alone", () => {
+    // A machine with no touchscreen takes neither branch, so the desktop
+    // presentation and pinch zoom are untouched. This is the condition the
+    // `any-pointer` widening must not break.
+    const widened: AtRule[] = [];
+    tabletRoot.walkAtRules((atRule) => {
+      if (atRule.name === "media" && atRule.params.includes("any-pointer: coarse")) {
+        widened.push(atRule);
+      }
+    });
+    expect(widened.length).toBeGreaterThan(0);
+    for (const atRule of widened) {
+      expect(atRule.params).toContain("pointer: coarse");
+    }
+  });
+
+  it("lifts text fields for the touch screen too", () => {
+    // The focus zoom was the first thing a touch-screen laptop hit, and it is
+    // triggered by the sub-16px field size, not by the pointer being coarse.
+    const rule = touchRules().find((candidate) => candidate.selector.includes("textarea"));
+    expect(rule).toBeDefined();
+    let fontSize = "";
+    rule!.walkDecls((decl) => {
+      if (decl.prop === "font-size") fontSize = decl.value;
+    });
+    expect(fontSize).toBe("16px");
+  });
+
+  it("reveals the quick actions for a finger as well as for `hover: none`", () => {
+    // `(hover: none)` is false on a laptop with a trackpad, so the card actions
+    // stayed invisible until a second tap.
+    const candidates: AtRule[] = [];
+    root.walkAtRules((atRule) => {
+      if (
+        atRule.name === "media"
+        && atRule.params.includes("(hover: none)")
+        && atRule.params.includes("any-pointer: coarse")
+      ) {
+        candidates.push(atRule);
+      }
+    });
+    const rule = candidates[0];
+    expect(rule).toBeDefined();
+
+    const selectors: string[] = [];
+    rule!.walkRules((child) => {
+      selectors.push(...selectorList(child));
+    });
+    expect(selectors).toContain(".game-card-quick-actions");
+  });
+});
+
+describe("touch-screen laptop: negative queries", () => {
+  it("keeps the enlarged close target whenever a finger exists", () => {
+    // `<span class="sidebar-close-hit-area">` grows the 32px close button to
+    // 48px for touch. A plain `@media (pointer: fine)` hid it on a touch-screen
+    // laptop, because that machine's *primary* pointer is a mouse — so the
+    // larger target was removed from exactly the users who needed it.
+    const media: AtRule[] = [];
+    root.walkAtRules((atRule) => {
+      if (atRule.name !== "media") return;
+      let hidesHitArea = false;
+      atRule.walkRules((child) => {
+        if (selectorList(child).includes(".sidebar-close-hit-area")) hidesHitArea = true;
+      });
+      if (hidesHitArea) media.push(atRule);
+    });
+
+    expect(media).toHaveLength(1);
+    expect(media[0]!.params.replace(/\s+/g, " ")).toBe("not (any-pointer: coarse)");
+    // The positive form would be wrong for this rule, not just differently
+    // worded: it would exclude the touch screen.
+    expect(media[0]!.params).not.toBe("(pointer: fine)");
+  });
+});
+
 describe("tablet: no desktop regressions", () => {
   it("every touch-target rule sits behind a coarse-pointer query", () => {
-    const coarseSelectors = new Set(selectorsInMedia("(pointer: coarse)"));
+    const coarseSelectors = new Set(touchSelectors());
     for (const selector of [".media-card-action", ".library-quick-chip"]) {
       expect(coarseSelectors.has(selector)).toBe(true);
     }

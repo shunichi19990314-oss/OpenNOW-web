@@ -78,7 +78,11 @@ import { loadStoredCodecResults, saveStoredCodecResults, testCodecSupport, type 
 import { clampBitrateForConnection, readNavigatorConnection } from "./lib/connectionBitrate";
 import { ensureNotificationPermission, notifyQueueFailed, notifyStreamReady } from "./lib/queueNotifier";
 import { DEVICE_STREAM_DEFAULTS, WEB_DEFAULT_SETTINGS, fitResolutionToDisplay, getAutomaticMaxBitrateMbps } from "./webDefaults";
-import { detectPointerClass, resolveTabletMode } from "./lib/touchDevices";
+import {
+  detectPointerClass,
+  detectTouchScreenFromEnvironment,
+  resolveTabletMode,
+} from "./lib/touchDevices";
 import {
   createSyntheticDirectLaunchGame,
   findDirectLaunchTarget,
@@ -487,19 +491,15 @@ export function App(): JSX.Element {
     return captureFrameFromVideo(video);
   }, []);
 
-  // Touch gamepad: only offer the overlay when the device actually has a
-  // coarse pointer, so desktop users never pay for an unused rAF loop.
-  const [touchGamepadAvailable] = useState<boolean>(() => {
-    try {
-      return typeof window !== "undefined"
-        && typeof window.matchMedia === "function"
-        && (window.matchMedia("(pointer: coarse)").matches
-          || window.matchMedia("(any-pointer: coarse)").matches
-          || navigator.maxTouchPoints > 0);
-    } catch {
-      return false;
-    }
-  });
+  // Touch gamepad: only offer the overlay when a finger can actually reach the
+  // screen, so mouse-only desktops never pay for an unused rAF loop.
+  //
+  // `touchGamepadAvailable` deliberately means "a touchscreen exists", not "the
+  // primary pointer is a finger": a touch-screen laptop is `pointer: fine`, and
+  // gating on the stricter test made the overlay unreachable there even though
+  // the user could turn it on. Turning it on is still the user's choice (or
+  // tablet mode's), so a desk-bound mouse session never sees it.
+  const [touchGamepadAvailable] = useState<boolean>(() => detectTouchScreenFromEnvironment());
   // Tablet mode: the on-screen gamepad and the pointer suppression are driven by
   // one resolved state, so the settings switch and the touch-device default
   // cannot disagree with each other.

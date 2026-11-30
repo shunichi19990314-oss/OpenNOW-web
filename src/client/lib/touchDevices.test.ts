@@ -5,6 +5,8 @@ import {
   allowsHoverAffordances,
   allowsPointerLock,
   detectPointerClass,
+  detectTouchScreen,
+  detectTouchScreenFromEnvironment,
   inputFontSizeForTouch,
   isTabletModeActive,
   resolvePointerClass,
@@ -172,5 +174,57 @@ describe("tablet mode", () => {
         resolveTouchGamepadDefault(pointer, undefined),
       );
     }
+  });
+});
+
+
+describe("touch-screen laptop", () => {
+  /**
+   * The reported machine: a laptop with a touchscreen and a trackpad. It reports
+   * `pointer: fine` / `hover: hover` because its primary pointer is a mouse, so
+   * every coarse-pointer affordance stayed off even though a finger could reach
+   * the screen.
+   */
+  const HYBRID = { coarseMatches: false, anyCoarseMatches: true, maxTouchPoints: 10 };
+
+  it("is not classified as coarse, so the desktop layout is not inflated", () => {
+    // Growing every control to 44px on a machine whose main input is a mouse
+    // would be the opposite regression.
+    expect(resolvePointerClass(HYBRID)).toBe("fine");
+  });
+
+  it("is still detected as having a touchscreen", () => {
+    expect(detectTouchScreen(HYBRID)).toBe(true);
+  });
+
+  it("is not confused with a plain desktop", () => {
+    expect(detectTouchScreen({ coarseMatches: false, anyCoarseMatches: false, maxTouchPoints: 0 })).toBe(false);
+  });
+
+  it("is detected from the touch point count when the query is unanswered", () => {
+    expect(detectTouchScreen({ maxTouchPoints: 10 })).toBe(true);
+    expect(detectTouchScreen({})).toBe(false);
+  });
+
+  it("trusts an explicit negative from the engine", () => {
+    // A webview that answers `any-pointer: coarse: false` must not be treated as
+    // touch-capable just because it reports a stray touch point.
+    expect(detectTouchScreen({ anyCoarseMatches: false, maxTouchPoints: 5 })).toBe(false);
+  });
+
+  it("detects nothing in Node, where nothing can be touched", () => {
+    expect(detectTouchScreenFromEnvironment()).toBe(false);
+  });
+
+  it("keeps tablet mode off until the user asks for it", () => {
+    // The important consequence: a touch-screen laptop is not silently turned
+    // into a tablet. It keeps its mouse pointer and its hover affordances; the
+    // touch affordances are additive via CSS, and tablet mode is opt-in.
+    const pointerClass = resolvePointerClass(HYBRID);
+    expect(resolveTabletMode(pointerClass, undefined)).toEqual({
+      gamepad: false,
+      hidePointer: false,
+    });
+    expect(resolveTabletMode(pointerClass, true)).toEqual({ gamepad: true, hidePointer: true });
   });
 });

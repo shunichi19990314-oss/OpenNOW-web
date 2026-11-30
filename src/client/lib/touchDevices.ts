@@ -21,6 +21,8 @@ export type PointerClass = "coarse" | "fine";
 export interface PointerProbe {
   /** `matchMedia("(pointer: coarse)")` */
   coarseMatches?: boolean;
+  /** `matchMedia("(any-pointer: coarse)")` — true when *any* available pointer is a finger. */
+  anyCoarseMatches?: boolean;
   /** `navigator.maxTouchPoints` — a touch-screen laptop reports > 0. */
   maxTouchPoints?: number;
   /** `matchMedia("(hover: none)")` */
@@ -44,6 +46,44 @@ export function resolvePointerClass(probe: PointerProbe = {}): PointerClass {
 }
 
 /**
+ * Whether the machine has a touchscreen *in addition to* its mouse.
+ *
+ * This is the distinction the whole touch-screen-laptop report hangs on. Such a
+ * device reports `pointer: fine` / `hover: hover`, because its primary pointer
+ * is a mouse — so `resolvePointerClass` correctly answers "fine" and every
+ * coarse-pointer affordance stayed off. It does report `any-pointer: coarse`
+ * and `maxTouchPoints > 0`.
+ *
+ * Deliberately separate from `resolvePointerClass`: "the primary pointer is a
+ * finger" and "there is also a finger available" are different questions, and
+ * conflating them would grow desktop-sized controls on a plain mouse machine.
+ */
+export function detectTouchScreen(probe: PointerProbe = {}): boolean {
+  if (probe.anyCoarseMatches === true) return true;
+  if (probe.anyCoarseMatches === false) return false;
+  // Fallback for engines that do not answer the query: a touch point count is
+  // enough on its own to mean "a finger can touch this screen".
+  return (probe.maxTouchPoints ?? 0) > 0;
+}
+
+/**
+ * Reads the live touch-screen capability, tolerating environments without
+ * `matchMedia` (Node tests, an embedded webview).
+ */
+export function detectTouchScreenFromEnvironment(): boolean {
+  try {
+    if (typeof window === "undefined") return false;
+    const hasMatchMedia = typeof window.matchMedia === "function";
+    return detectTouchScreen({
+      anyCoarseMatches: hasMatchMedia ? window.matchMedia("(any-pointer: coarse)").matches : undefined,
+      maxTouchPoints: typeof navigator !== "undefined" ? navigator.maxTouchPoints : 0,
+    });
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Reads the live pointer class, tolerating environments without `matchMedia`
  * (Node tests, an embedded webview). Defaults to `fine` so nothing changes for
  * code paths that cannot prove a touch device.
@@ -52,6 +92,10 @@ export function detectPointerClass(): PointerClass {
   try {
     if (typeof window === "undefined") return "fine";
     const hasMatchMedia = typeof window.matchMedia === "function";
+    // `any-pointer: coarse` is deliberately not passed: this function answers
+    // "is the *primary* pointer a finger", and a touch-screen laptop must keep
+    // answering "no". Use `detectTouchScreenFromEnvironment` for the other
+    // question.
     return resolvePointerClass({
       coarseMatches: hasMatchMedia ? window.matchMedia("(pointer: coarse)").matches : undefined,
       maxTouchPoints: typeof navigator !== "undefined" ? navigator.maxTouchPoints : 0,
