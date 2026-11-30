@@ -1042,6 +1042,7 @@ body,
 .navbar-modal {
   width: min(760px, calc(100vw - 40px));
   max-height: calc(100vh - 70px);
+  max-height: calc(100dvh - 70px);
   border-radius: 12px;
   border: 1px solid var(--panel-border);
   background: var(--panel);
@@ -2467,6 +2468,7 @@ body,
   right: 0;
   min-width: 100%;
   max-height: min(280px, calc(100vh - 160px));
+  max-height: min(280px, calc(100dvh - 160px));
   overflow-y: auto;
   padding: 6px;
   border: 1px solid var(--panel-border);
@@ -2861,6 +2863,7 @@ body,
   right: 0;
   width: min(460px, calc(100vw - 48px));
   max-height: min(560px, calc(100vh - 170px));
+  max-height: min(560px, calc(100dvh - 170px));
   overflow-y: auto;
   padding: 12px;
   border-radius: var(--r-lg);
@@ -3701,6 +3704,7 @@ body,
      a thumbnail floating on it. The backdrop keeps 24px of breathing room. */
   width: min(1060px, 100%);
   max-height: min(820px, calc(100vh - 48px));
+  max-height: min(820px, calc(100dvh - 48px));
   overflow: auto;
   border: 1px solid var(--panel-border-solid);
   border-radius: var(--r-2xl);
@@ -4406,7 +4410,9 @@ button.game-card-store-chip.owned.active:hover {
   z-index: 1;
   width: min(940px, calc(100vw - 48px));
   height: min(720px, calc(100vh - 72px));
+  height: min(720px, calc(100dvh - 72px));
   max-height: calc(100vh - 72px);
+  max-height: calc(100dvh - 72px);
   display: flex;
   flex-direction: column;
   border-radius: 10px;
@@ -9591,6 +9597,7 @@ button.game-card-store-chip.owned.active:hover {
   z-index: 1002;
   width: min(380px, calc(100vw - 28px));
   max-height: calc(100vh - 28px);
+  max-height: calc(100dvh - 28px);
   padding: 0;
   display: flex;
   flex-direction: column;
@@ -10623,6 +10630,7 @@ button.game-card-store-chip.owned.active:hover {
   z-index: 1;
   width: min(980px, calc(100vw - 32px));
   max-height: calc(100vh - 36px);
+  max-height: calc(100dvh - 36px);
   padding: 14px;
   border-radius: 14px;
   border: 1px solid var(--panel-border-solid);
@@ -10675,6 +10683,7 @@ button.game-card-store-chip.owned.active:hover {
 .sv-shot-modal-image {
   width: 100%;
   max-height: calc(100vh - 180px);
+  max-height: calc(100dvh - 180px);
   object-fit: contain;
   border-radius: 10px;
   border: 1px solid var(--panel-border);
@@ -11105,6 +11114,7 @@ button.game-card-store-chip.owned.active:hover {
   width: min(920px, 100%);
   max-width: 920px;
   max-height: calc(100vh - 52px);
+  max-height: calc(100dvh - 52px);
   gap: clamp(20px, 2.8vh, 32px);
   padding: clamp(26px, 4vw, 50px);
   overflow-y: auto;
@@ -11422,6 +11432,7 @@ button.game-card-store-chip.owned.active:hover {
   width: min(720px, 100%);
   max-width: 720px;
   max-height: calc(100vh - 48px);
+  max-height: calc(100dvh - 48px);
   align-items: center;
   gap: 32px;
   padding: var(--sload-padding) 0;
@@ -11664,6 +11675,7 @@ button.game-card-store-chip.owned.active:hover {
 
   .sload-content {
     max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
     gap: 24px;
     padding-inline: 12px;
   }
@@ -13344,6 +13356,7 @@ body {
   .command-palette-panel {
     width: 100%;
     max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
   }
 
   .command-palette-footer {
@@ -15517,6 +15530,7 @@ body {
   /* Never taller than the viewport leaves room for: the controls must stay
      reachable on a laptop screen without scrolling. */
   max-height: calc(100vh - 160px);
+  max-height: calc(100dvh - 160px);
   background: #000;
 }
 
@@ -15527,6 +15541,7 @@ body {
 
   .media-player-video {
     max-height: calc(100vh - 120px);
+    max-height: calc(100dvh - 120px);
   }
 }
 
@@ -15589,4 +15604,219 @@ body {
 [data-theme="light"] .logout-confirm-hint,
 [data-theme="light"] .logout-confirm-note {
   color: color-mix(in srgb, var(--ink) 72%, transparent);
+}
+
+/* ======================================================
+   TABLET / TOUCH SUPPORT
+
+   The shell was built for a mouse and a desktop-sized window, and a tablet broke
+   it in six separate ways. They need separate rules because fixing one does not
+   fix the others:
+
+   1. focusing a text field smaller than 16px makes mobile Safari and Android
+      Chrome zoom the page, and that zoom does not undo itself;
+   2. `100vh` includes the collapsing browser toolbar, so dialogs capped with it
+      hide their own footer behind the chrome;
+   3. controls revealed by `:hover` cannot be revealed by a finger;
+   4. `viewport-fit=cover` puts content under the rounded corners and the home
+      indicator unless each pinned edge insets itself;
+   5. the stream surface let a drag scroll the page underneath it;
+   6. a few controls were 28-34px, below the 44px touch-target floor.
+
+   Everything here is scoped to `(pointer: coarse)` or to a touch-only concern.
+   The desktop presentation is unchanged, including pinch zoom (no
+   `maximum-scale` in the viewport) and every hover affordance.
+   ====================================================== */
+
+/* --- 1. No focus zoom ------------------------------------------------------
+   `!important` is intentional: these fields set their size in dozens of
+   component rules, every one of them below the threshold, and a single
+   low-specificity rule would lose to all of them. Scoped to coarse pointers so
+   the desktop layout keeps its denser type. */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select,
+  [contenteditable="true"] {
+    font-size: 16px !important;
+  }
+
+  /* The search pill's fixed 34px height clips a 16px line box, so it grows to
+     the touch-target floor rather than staying a cramped field. */
+  .app-header-search,
+  .home-search,
+  .library-search {
+    height: 44px;
+    max-height: 44px;
+  }
+}
+
+/* --- 2. The stream surface -------------------------------------------------
+   Only the *page* has to stop moving under the stream: a drag on the video was
+   scrolling the document behind it, which a tablet shows as a rubber-band
+   bounce that eats the gesture.
+
+   `touch-action` is deliberately NOT `none` on the root. An ancestor's `none`
+   cannot be undone by a descendant, and the in-stream settings sidebar is a
+   child of this element — it would stop scrolling on touch, a regression that
+   is invisible on a desktop. The controls that genuinely read continuous
+   pointer moves (`.touch-gamepad`, `.tg-stick`, `.tg-dpad`, the trigger and
+   face buttons) already declare `touch-action: none` themselves; those rules
+   predate this change and are untouched. */
+.sv {
+  /* `inset: 0` resolves against the *large* viewport, so the bottom strip of the
+     stream sat behind the collapsed toolbar. With top and bottom both set, an
+     explicit dvh height wins over `bottom`, which is what we want. */
+  height: 100dvh;
+  overscroll-behavior: none;
+  /* Keep the picture clear of the home indicator and the rounded corners. */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  box-sizing: border-box;
+}
+
+.sv-video {
+  /* A double tap is how a touch user focuses the stream, so it must not be read
+     as a page zoom. Pinch stays available. */
+  touch-action: manipulation;
+  overscroll-behavior: contain;
+}
+
+/* --- 3. Safe areas ---------------------------------------------------------
+   Opted into with `viewport-fit=cover` in index.html. Anything pinned to a
+   physical edge has to inset itself or it lands under the hardware. */
+.app-rail {
+  padding-top: max(12px, env(safe-area-inset-top));
+  padding-bottom: max(14px, env(safe-area-inset-bottom));
+}
+
+.app-container--rail {
+  padding-left: max(var(--rail-w), env(safe-area-inset-left));
+}
+
+/* --- 4. Touch targets ------------------------------------------------------
+   44px is the floor in Apple's and Google's published guidance. These controls
+   were 28-34px, which is unreliably tappable on a tablet. */
+@media (pointer: coarse) {
+  /* The play button is the only way to launch a game from the catalog, and it
+     was revealed by `:hover`. A finger never hovers, so tapping a poster only
+     changed the selection highlight: the single most important control in the
+     app could not be reached on a tablet at all.
+
+     The selectors repeat the hover rule at equal specificity and sit later in
+     the file, so they win here without an `!important`. */
+  .game-card .game-card-play-button,
+  .game-card:hover .game-card-play-button {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+
+  /* `transform: none` above cancels the idle 0.86 scale, so 48px is the real
+     hit area; the desktop keeps its 44px pop-in. */
+  .game-card .game-card-play-button {
+    width: 48px;
+    height: 48px;
+  }
+
+  /* A finger cannot hover to reveal the quick actions either, so they are
+     always visible. */
+  .game-card-quick-actions {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+
+  .home-free-add,
+  .home-continue-tile-resume,
+  .library-quick-chip,
+  .home-filter-chip,
+  .media-card-action,
+  .sidebar-gallery-arrow,
+  .collection-dialog-actions button,
+  .game-details-play,
+  .game-details-add,
+  .game-details-favorite,
+  .game-details-close {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  /* The quick actions are a two-to-three button row inside a poster tile, so
+     they get 42px rather than the full 44px: that keeps them tappable without
+     the row growing wider than the tile and clipping its last button. */
+  .game-card-quick-button {
+    min-width: 42px;
+    min-height: 42px;
+  }
+
+  /* A 6px track with a 16px knob cannot be grabbed accurately. */
+  .settings-slider {
+    height: 10px;
+  }
+
+  .settings-slider::-webkit-slider-thumb,
+  .settings-slider::-moz-range-thumb {
+    width: 24px;
+    height: 24px;
+  }
+
+  /* iOS paints a translucent grey box over a tapped element, which on a poster
+     reads as a rendering glitch. */
+  .game-card,
+  .home-continue-tile,
+  .home-free-item,
+  .media-card {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+/* --- 5. Scroll gestures ----------------------------------------------------
+   `touch-action: none` is required on a drag surface (gamepad sticks, a slider
+   thumb) but it also takes away the browser's own scrolling and pinch zoom.
+   Claiming it globally is the classic way to ship a page a tablet cannot scroll
+   or zoom, so it is used only where pointer moves are read. Here the default
+   stays permissive and only the double-tap-zoom delay is removed, which is what
+   makes a tap on a carousel poster feel laggy. */
+.home-row-scroller,
+.settings-content,
+.sidebar-body {
+  touch-action: manipulation;
+}
+
+/* --- 6. Dialog height: dynamic viewport ------------------------------------
+   Handled at each call site rather than overridden here: every one of these
+   declares `vh` followed by `dvh`, so an engine without `dvh` keeps its old
+   value and the smaller-breakpoint tuning elsewhere in this file still applies.
+   Overriding them at the end of the file would have flattened that tuning.
+
+     .navbar-modal            .game-details-modal     .settings-modal
+     .command-palette-panel   .select-dropdown__menu  .library-filter-dropdown-menu
+     .sidebar                 .sload-content          .media-player-video
+     .sv-shot-modal-card      .sv-sidebar
+
+   `dvh` shrinks when the toolbar appears, which is what keeps a dialog's footer
+   reachable on a tablet. */
+
+/* --- 7. Landscape tablet: vertical rhythm ----------------------------------
+   A 1024x768 tablet in landscape has little height. The hero alone was
+   `clamp(280px, 40vh, 440px)`, which with the section chrome pushed the first
+   row entirely below the fold, so nothing was visible above the scroll. */
+@media (pointer: coarse) and (max-height: 820px) {
+  .home-hero {
+    height: clamp(200px, 30dvh, 300px);
+    margin-bottom: 16px;
+  }
+
+  .home-hero-content {
+    padding: 16px 20px;
+    gap: 8px;
+  }
+
+  .home-hero-logo {
+    max-height: clamp(34px, 6vh, 56px);
+  }
+
+  .home-hero-title {
+    font-size: clamp(20px, 3.2vw, 28px);
+  }
 }

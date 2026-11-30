@@ -60,6 +60,7 @@ import {
   rewriteSdpIceCandidateEndpoints,
 } from "./sdp";
 import { MicrophoneManager, type MicState, type MicStateChange } from "./microphoneManager";
+import { resolvePointerClass, shouldAttemptPointerLock } from "../../lib/touchDevices";
 import type {
   StreamDiagnostics,
   StreamTimeWarning,
@@ -3101,6 +3102,16 @@ export class GfnWebRtcClient {
   }
 
   private async attemptAutoPointerLock(ensureFullscreen = true): Promise<void> {
+    // A finger has no relative motion to capture, and both iPadOS Safari and
+    // Android Chrome refuse the request — the old code then logged the failure
+    // and ran the fullscreen/fallback path twice before giving up. Skipping is
+    // not a degradation: touch input arrives as absolute coordinates from the
+    // on-screen overlay. Checked here rather than at the two call sites so a
+    // future caller cannot reintroduce the noise.
+    if (!shouldAttemptPointerLock(this.resolvePointerClassForTouch())) {
+      this.log("Pointer lock skipped: touch-first device (no relative pointer)");
+      return;
+    }
     if (this.autoPointerLockInProgress) return;
     this.autoPointerLockInProgress = true;
     try {
@@ -3127,6 +3138,25 @@ export class GfnWebRtcClient {
       }
     } finally {
       this.autoPointerLockInProgress = false;
+    }
+  }
+
+  /**
+   * Reads the pointer class lazily and defensively: `matchMedia` is missing in
+   * the Node test environment and in a few embedded webviews.
+   */
+  private resolvePointerClassForTouch(): "coarse" | "fine" {
+    try {
+      if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+        return "fine";
+      }
+      return resolvePointerClass({
+        coarseMatches: window.matchMedia("(pointer: coarse)").matches,
+        maxTouchPoints: typeof navigator !== "undefined" ? navigator.maxTouchPoints : 0,
+        hoverNoneMatches: window.matchMedia("(hover: none)").matches,
+      });
+    } catch {
+      return "fine";
     }
   }
 

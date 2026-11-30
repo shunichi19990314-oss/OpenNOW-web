@@ -1,0 +1,180 @@
+/**
+ * Touch / tablet capability helpers.
+ *
+ * The tablet gaps were not one bug. Each helper below covers a separate reason
+ * a touch device could not drive the app the way a mouse can:
+ *
+ *  - mobile browsers zoom the page when a text field smaller than 16px is
+ *    focused, and the zoom does not undo itself — the layout slides under the
+ *    fixed rail mid-session;
+ *  - `100vh` on a tablet browser includes the collapsing toolbar, so dialogs
+ *    sized with it lose their footer behind the browser chrome;
+ *  - pointer lock and hover reveal assume a hovering mouse and a pointer that
+ *    can be captured, neither of which exists on a finger.
+ *
+ * Kept pure so the decision table is testable without a device.
+ */
+
+/** Input modalities that matter for sizing and hover handling. */
+export type PointerClass = "coarse" | "fine";
+
+export interface PointerProbe {
+  /** `matchMedia("(pointer: coarse)")` */
+  coarseMatches?: boolean;
+  /** `navigator.maxTouchPoints` — a touch-screen laptop reports > 0. */
+  maxTouchPoints?: number;
+  /** `matchMedia("(hover: none)")` */
+  hoverNoneMatches?: boolean;
+}
+
+/**
+ * True when the primary pointer is a finger.
+ *
+ * A touch-screen laptop reports `maxTouchPoints > 0` but keeps a fine primary
+ * pointer, so touch points alone must not be enough: the app would grow
+ * thumb-sized controls on a desktop. The `pointer: coarse` media query is the
+ * authoritative signal, with touch points only as a fallback for browsers that
+ * do not answer it.
+ */
+export function resolvePointerClass(probe: PointerProbe = {}): PointerClass {
+  if (probe.coarseMatches === true) return "coarse";
+  if (probe.coarseMatches === false) return "fine";
+  if ((probe.maxTouchPoints ?? 0) > 0 && probe.hoverNoneMatches === true) return "coarse";
+  return "fine";
+}
+
+/**
+ * Reads the live pointer class, tolerating environments without `matchMedia`
+ * (Node tests, an embedded webview). Defaults to `fine` so nothing changes for
+ * code paths that cannot prove a touch device.
+ */
+export function detectPointerClass(): PointerClass {
+  try {
+    if (typeof window === "undefined") return "fine";
+    const hasMatchMedia = typeof window.matchMedia === "function";
+    return resolvePointerClass({
+      coarseMatches: hasMatchMedia ? window.matchMedia("(pointer: coarse)").matches : undefined,
+      maxTouchPoints: typeof navigator !== "undefined" ? navigator.maxTouchPoints : 0,
+      hoverNoneMatches: hasMatchMedia ? window.matchMedia("(hover: none)").matches : undefined,
+    });
+  } catch {
+    return "fine";
+  }
+}
+
+/**
+ * Smallest font size that does not trigger the focus zoom in mobile Safari and
+ * Chrome on Android. Matches the platform behaviour both engines document.
+ */
+export const NO_ZOOM_INPUT_FONT_PX = 16;
+
+/**
+ * Font size to give a text field so focusing it cannot zoom the page.
+ *
+ * Returns the declared size untouched when it is already at or above the
+ * threshold, so a generously sized field is not shrunk.
+ */
+export function inputFontSizeForTouch(declaredPx: number): number {
+  if (!Number.isFinite(declaredPx) || declaredPx <= 0) return NO_ZOOM_INPUT_FONT_PX;
+  return Math.max(declaredPx, NO_ZOOM_INPUT_FONT_PX);
+}
+
+/**
+ * Whether the layout should use the visual viewport height.
+ *
+ * The on-screen keyboard shrinks the *visual* viewport only; `100dvh` follows
+ * the layout viewport, so a dialog sized with it stays behind the keyboard. A
+ * dialog that holds a text field should therefore cap itself to
+ * `visualViewport.height` when one is available.
+ */
+export function shouldFitVisualViewport(hasTextField: boolean, hasVisualViewport: boolean): boolean {
+  return hasTextField && hasVisualViewport;
+}
+
+/**
+ * Motion that must not be used on touch:
+ *
+ *  - `whileHover` lifts a card on hover; on a tablet the "hover" is the tap
+ *    itself, so the card jumps just before the navigation it triggers;
+ *  - pointer lock has no meaning for a finger and the browser refuses it, which
+ *    surfaced as a permission error in the console mid-session.
+ */
+export function allowsHoverAffordances(pointerClass: PointerClass): boolean {
+  return pointerClass === "fine";
+}
+
+export function allowsPointerLock(pointerClass: PointerClass): boolean {
+  return pointerClass === "fine";
+}
+
+/**
+ * Slider / drag handling on touch.
+ *
+ * `touch-action: none` is required for a custom drag surface (range thumbs,
+ * the touch gamepad sticks) but it also disables the page's own scrolling for
+ * that element. Applying it to every control — which a blanket `*` rule would
+ * do — makes a tablet unable to scroll the settings page by dragging a slider.
+ * Scrolling controls keep `pan-y`.
+ */
+export function touchActionFor(target: "drag-surface" | "scrollable" | "default"): string {
+  switch (target) {
+    case "drag-surface":
+      return "none";
+    case "scrollable":
+      return "pan-y";
+    default:
+      return "manipulation";
+  }
+}
+
+/**
+ * Why auto pointer lock / auto fullscreen must be skipped on a tablet.
+ *
+ * Pointer lock has no meaning for a finger: iPadOS Safari and Android Chrome
+ * both refuse it, so every stream start logged a permission failure and the
+ * fallback path ran twice before giving up. Fullscreen is worse — on iPadOS it
+ * is not available for arbitrary elements at all, and the refusal interrupts
+ * the flow that would otherwise have shown the stream. Nothing is lost by
+ * skipping: touch input arrives as absolute coordinates from the overlay, so
+ * there is no relative-motion pointer to capture.
+ */
+export function shouldAttemptPointerLock(
+  pointerClass: PointerClass,
+  options: { alreadyLocked?: boolean } = {},
+): boolean {
+  if (options.alreadyLocked) return false;
+  return allowsPointerLock(pointerClass);
+}
+
+/**
+ * Stream surfaces must claim the gesture, or the browser's own scroll/pinch
+ * handling competes with the on-screen gamepad: a two-finger hold on a stick
+ * pans the page instead of driving it.
+ *
+ * `none` (not `manipulation`) is required because the sticks read continuous
+ * pointer moves and any browser gesture arbitration adds drift.
+ */
+export const STREAM_SURFACE_TOUCH_ACTION = "none";
+
+/**
+ * The stream is a fixed full-bleed surface. On a tablet browser the toolbar
+ * collapses on scroll, so the layout viewport is taller than what is actually
+ * visible; `100vh` leaves a strip of the stream behind the chrome.
+ */
+export const STREAM_VIEWPORT_HEIGHT = "100dvh";
+
+/**
+ * How to read the touch gamepad's default before the user has chosen.
+ *
+ * The overlay is gated on a coarse pointer at render time, so enabling it by
+ * default costs a desktop nothing. A stored preference always wins, including
+ * an explicit `false` — a tablet user who turned the gamepad off must not find
+ * it back on after a reload.
+ */
+export function resolveTouchGamepadDefault(
+  pointerClass: PointerClass,
+  stored: boolean | undefined,
+): boolean {
+  if (typeof stored === "boolean") return stored;
+  return pointerClass === "coarse";
+}

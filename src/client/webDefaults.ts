@@ -260,6 +260,9 @@ export const WEB_DEFAULT_SETTINGS: Settings = {
   discordRichPresence: false,
   queueNotifications: true,
   adaptiveBitrate: true,
+  // Desktop default. `readSettings` in api.ts flips this to true on a
+  // touch-first device when the user has never changed it, so a tablet gets
+  // on-screen controls without a trip to Settings; a stored value always wins.
   touchGamepadEnabled: false,
   autoCheckForUpdates: false,
   updateChannel: "stable",

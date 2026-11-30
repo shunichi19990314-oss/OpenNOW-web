@@ -20,6 +20,7 @@ import {
 import { unsupportedNativeCloudGsyncCapabilities } from "@shared/cloudGsync";
 import type { BrowserSession, QrChallenge, QrPollResult } from "./types";
 import { WEB_DEFAULT_SETTINGS } from "./webDefaults";
+import { detectPointerClass, resolveTouchGamepadDefault } from "./lib/touchDevices";
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
@@ -82,6 +83,13 @@ function readSettings(): Settings {
     return {
       ...WEB_DEFAULT_SETTINGS,
       ...stored,
+      // Only fills the field the user never set. A tablet that has already made
+      // a choice reads `stored.touchGamepadEnabled` untouched, so turning the
+      // gamepad off stays off.
+      touchGamepadEnabled: resolveTouchGamepadDefault(
+        detectPointerClass(),
+        stored.touchGamepadEnabled,
+      ),
       streamClientMode: "web",
       transportMode: "webrtc",
       showNativeStreamerStats: false,
@@ -468,7 +476,16 @@ const bridge: OpenNowApi = {
   readClipboardText: () => navigator.clipboard.readText(),
   getSettings: async () => readSettings(),
   setSetting: async (key, value) => { const settings = readSettings(); settings[key] = value; settings.streamClientMode = "web"; settings.transportMode = "webrtc"; writeSettings(settings); },
-  resetSettings: async () => { const settings = { ...WEB_DEFAULT_SETTINGS }; writeSettings(settings); return settings; },
+  resetSettings: async () => {
+    // Same device-appropriate default the first load uses: resetting on a
+    // tablet must not silently turn its on-screen gamepad back off.
+    const settings = {
+      ...WEB_DEFAULT_SETTINGS,
+      touchGamepadEnabled: resolveTouchGamepadDefault(detectPointerClass(), undefined),
+    };
+    writeSettings(settings);
+    return settings;
+  },
   selectNativeStreamerExecutable: async () => null,
   getMicrophonePermission: async () => ({ platform: "linux", isMacOs: false, status: "not-applicable", granted: false, canRequest: true, shouldUseBrowserApi: true }),
   exportLogs: async () => "OpenNOW Web のログはブラウザの開発者コンソールで確認できます。",
