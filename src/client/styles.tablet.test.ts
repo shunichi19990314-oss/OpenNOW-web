@@ -74,6 +74,11 @@ function coarseOnlyRules(): Rule[] {
   return tabletRoot.nodes
     .filter((node): node is AtRule => node.type === "atrule" && node.params.includes("pointer"))
     .filter((atRule) => !atRule.params.includes("any-pointer: coarse"))
+    // One block is intentionally finger-only: the extra 48px step for the play
+    // button. A touch-screen laptop's primary pointer is a mouse, so that is
+    // precisely the machine it should not apply to. The 44px launch target is
+    // guaranteed by the mode rules either way.
+    .filter((atRule) => !isPlayButtonOnly(atRule))
     .flatMap((atRule) => {
       const rules: Rule[] = [];
       atRule.walkRules((rule) => {
@@ -81,6 +86,20 @@ function coarseOnlyRules(): Rule[] {
       });
       return rules;
     });
+}
+
+/** True when every rule in the block only touches the play button's size. */
+function isPlayButtonOnly(atRule: AtRule): boolean {
+  let touches = 0;
+  let playOnly = true;
+  atRule.walkRules((rule) => {
+    touches += 1;
+    rule.walkDecls((decl) => {
+      const size = decl.prop === "width" || decl.prop === "height";
+      if (!size || !rule.selector.includes("game-card-play-button")) playOnly = false;
+    });
+  });
+  return touches > 0 && playOnly;
 }
 
 /** Every rule inside a `@media` whose params contain `needle`. */
@@ -350,6 +369,60 @@ describe("interaction mode drives the catalog buttons", () => {
       selector.startsWith('[data-interaction-mode="desktop"]'),
     );
     expect(desktopRules).toEqual([]);
+  });
+
+  it("keeps the catalog buttons at their designed size on a machine with a mouse", () => {
+    // Reported: in PC and tablet-PC mode the favourite/details buttons were
+    // noticeably oversized. They had been given the 44/48px touch-target floor,
+    // which is only justified where the pointer is a finger.
+    const base = declarations(".game-card-quick-button", root, true);
+    expect(base.get("width")).toBe("32px");
+    expect(base.get("height")).toBe("32px");
+
+    // Inside the coarse-pointer block the floor is *unset* again, so a
+    // touch-screen laptop with a mouse does not get the inflated size either.
+    const coarseReset = touchRules().find(
+      (rule) => rule.selector.trim() === ".game-card-quick-button",
+    );
+    expect(coarseReset).toBeDefined();
+    const reset = new Map<string, string>();
+    coarseReset!.walkDecls((decl) => {
+      reset.set(decl.prop, decl.value);
+    });
+    expect(reset.get("min-width")).toBe("32px");
+    expect(reset.get("min-height")).toBe("32px");
+  });
+
+  it("keeps the large target where the pointer really is a finger", () => {
+    // Tablet mode is an explicit "I am playing by touch", so it keeps 44px even
+    // on a touch-screen laptop.
+    const tabletRule = touchRules().find(
+      (rule) => rule.selector.trim() === '[data-interaction-mode="tablet"] .game-card-quick-button',
+    );
+    expect(tabletRule).toBeDefined();
+    const map = new Map<string, string>();
+    tabletRule!.walkDecls((decl) => {
+      map.set(decl.prop, decl.value);
+    });
+    expect(map.get("min-width")).toBe("44px");
+  });
+
+  it("does not inflate the play button in tablet-PC mode on a mouse", () => {
+    // The 48px step is gated on the pointer query, not the mode, so setting
+    // `hybrid` on a laptop does not enlarge the launch control.
+    const coarseRules = rulesInMedia("(pointer: coarse)");
+    const wide = coarseRules.filter((rule) => {
+      const map = new Map<string, string>();
+      rule.walkDecls((decl) => {
+        map.set(decl.prop, decl.value);
+      });
+      return map.get("width") === "48px";
+    });
+    expect(wide.length).toBeGreaterThan(0);
+    for (const rule of wide) {
+      expect(rule.selector).toContain('[data-interaction-mode="hybrid"]');
+      expect(rule.selector).toContain('[data-interaction-mode="tablet"]');
+    }
   });
 
   it("keeps the desktop base rule hover-hidden, so the mode rules are what change it", () => {

@@ -54,7 +54,27 @@ describe("SettingsInputSection interaction mode", () => {
     // Node reports no touchscreen, so the badge says PC. The point of the test is
     // that the row carries the detection at all: without it a user cannot tell
     // whether they are on the device default or an override.
-    expect(render()).toContain("検出:");
+    const markup = render();
+    expect(markup).toContain("検出:");
+    expect(markup).toContain("検出: パソコン");
+  });
+
+  it("interpolates the detected mode instead of leaking the placeholder", () => {
+    // Reported: the badge rendered the literal "検出: {MODE}". Two causes, both
+    // fixed — the template used single braces (`t()` interpolates `{{name}}`),
+    // and the badge's `text-transform: uppercase` turned the placeholder's name
+    // into MODE, which is what made it look like a broken token rather than a
+    // missing value.
+    const markup = render();
+    expect(markup).not.toContain("{MODE}");
+    expect(markup).not.toContain("{mode}");
+    expect(markup).not.toContain("{");
+  });
+
+  it("sizes the selector for its longest option label", () => {
+    // "タブレットパソコン" is the longest of the three; the trigger carried no
+    // width, so the closed label and the menu both elided to "パソ…".
+    expect(render()).toContain("settings-select--interaction-mode");
   });
 
   it("no longer exposes the old boolean switch", () => {

@@ -1024,7 +1024,7 @@
       "toggleStreamSidebar": "Toggle stream sidebar",
       "shortcutHint": "Click a field and press the keys to bind, or paste a shortcut ({{examples}}). Escape cancels focus. Full screen: {{fullscreen}}. Stop: {{stop}}. Mic: {{mic}}. Screenshot: {{screenshot}}. Recording: {{recording}}.",
       "interactionMode": "Interaction mode",
-      "interactionModeDetected": "Detected: {mode}",
+      "interactionModeDetected": "Detected: {{mode}}",
       "interactionModeValue": {
         "desktop": "PC",
         "hybrid": "Tablet PC",
