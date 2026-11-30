@@ -11866,89 +11866,6 @@ button.game-card-store-chip.owned.active:hover {
   color: #ef4444;
 }
 
-/* Continue-playing hero card (home page) */
-.home-continue-card {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 14px;
-  margin-bottom: 14px;
-  border-radius: 12px;
-  border: 1px solid var(--panel-border);
-  /*
-    Accent-tinted card surface built from tokens. The literal white wash this
-    replaces was tuned for the dark shell and disappeared into the light one.
-  */
-  background:
-    linear-gradient(120deg, color-mix(in srgb, var(--accent) 10%, transparent), transparent 55%),
-    var(--card);
-}
-
-.home-continue-art {
-  width: 96px;
-  height: 54px;
-  object-fit: cover;
-  border-radius: 8px;
-  flex: 0 0 auto;
-}
-
-.home-continue-info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  flex: 1 1 auto;
-}
-
-.home-continue-kicker {
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  opacity: 0.65;
-}
-
-.home-continue-title {
-  font-weight: 700;
-  font-size: 1rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.home-continue-meta {
-  font-size: 0.78rem;
-  opacity: 0.7;
-}
-
-.home-continue-play {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 18px;
-  border-radius: 8px;
-  border: 1px solid transparent;
-  background: var(--accent);
-  /*
-    `--accent-on` is the contrast colour computed for the *current* accent: the
-    light appearance swaps the accent for a darker variant, so a hardcoded near
-    black label turned into dark-on-dark.
-  */
-  color: var(--accent-on);
-  font-weight: 700;
-  cursor: pointer;
-  flex: 0 0 auto;
-}
-
-.home-continue-play:hover {
-  filter: brightness(1.12);
-}
-
-@media (max-width: 640px) {
-  .home-continue-art {
-    display: none;
-  }
-}
-
 /* On-screen touch gamepad overlay */
 .touch-gamepad {
   position: absolute;
@@ -12202,19 +12119,9 @@ body {
 }
 
 /* --- 3. Buttons & controls ------------------------------------ */
-.home-continue-play,
 .codec-test-btn {
   transition: transform var(--t-fast), box-shadow var(--t-normal), filter var(--t-fast),
     background-color var(--t-fast), border-color var(--t-fast), color var(--t-fast);
-}
-
-.home-continue-play:hover {
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-sm), 0 0 18px var(--accent-glow);
-}
-
-.home-continue-play:active {
-  transform: translateY(0) scale(0.98);
 }
 
 .codec-test-btn:hover {
@@ -12278,7 +12185,6 @@ body {
   }
 
   .codec-test-btn,
-  .home-continue-play,
   .sv-exit-btn,
   .settings-export-logs-btn,
   .settings-storage-manager-btn,
@@ -12435,15 +12341,6 @@ body {
   align-items: flex-start;
   gap: 10px;
   max-width: 720px;
-}
-
-.home-hero-kicker {
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--accent);
-  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.5);
 }
 
 .home-hero-logo {
@@ -13004,172 +12901,6 @@ body {
   font-family: inherit;
   font-size: 0.66rem;
   font-weight: 700;
-}
-
-/* ======================================================
-   CONTINUE PLAYING RAIL
-   ====================================================== */
-/* The rail reuses the generic `.home-row` metrics but needs a little more
-   breathing room than the catalog rows: its tiles are cards, not posters. */
-.home-continue-row {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-bottom: 6px;
-}
-
-.home-continue-row .home-row-scroller {
-  scroll-snap-type: x mandatory;
-}
-
-.home-continue-row .home-continue-tile {
-  scroll-snap-align: start;
-}
-
-.home-continue-tile {
-  display: flex;
-  flex-direction: column;
-  flex: 0 0 auto;
-  width: clamp(210px, calc(260px * var(--game-poster-scale, 1)), 320px);
-  scroll-snap-align: start;
-  border-radius: var(--r-md, 12px);
-  /*
-    Token-based card surface, same recipe as `.game-card`. The previous value
-    was a translucent white wash tuned for the dark shell: in light mode the
-    tile was indistinguishable from the page and every label on it lost
-    contrast. `--card` / `--panel-border` are written by the colour pack in
-    both appearances.
-  */
-  border: 1px solid var(--panel-border);
-  background: var(--card);
-  overflow: hidden;
-  transition: border-color 140ms ease, transform 140ms ease;
-}
-
-.home-continue-tile:hover {
-  border-color: color-mix(in srgb, var(--accent) 38%, var(--panel-border));
-  transform: translateY(-2px);
-}
-
-.home-continue-tile-art {
-  position: relative;
-  display: block;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  padding: 0;
-  border: none;
-  background: color-mix(in srgb, var(--ink) 8%, var(--card));
-  cursor: pointer;
-  overflow: hidden;
-}
-
-.home-continue-tile-art img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.home-continue-tile-placeholder {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-  font-size: 1.8rem;
-  font-weight: 800;
-  color: var(--ink-muted);
-}
-
-.home-continue-tile-play {
-  position: absolute;
-  right: 8px;
-  bottom: 8px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--r-full);
-  background: var(--accent);
-  color: var(--accent-on);
-  box-shadow: var(--shadow-sm);
-  opacity: 0;
-  transform: scale(0.9);
-  transition: opacity 140ms ease, transform 140ms ease;
-}
-
-.home-continue-tile:hover .home-continue-tile-play,
-.home-continue-tile-art:focus-visible .home-continue-tile-play {
-  opacity: 1;
-  transform: scale(1);
-}
-
-.home-continue-tile-body {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 9px 11px 4px;
-  min-width: 0;
-}
-
-.home-continue-tile-title {
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.home-continue-tile-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.71rem;
-  color: var(--ink-soft);
-}
-
-.home-continue-tile-meta--muted {
-  color: var(--ink-muted);
-}
-
-/*
-  The pack writes `--ink-soft` / `--ink-muted` as alpha ink, which is tuned for
-  the near-black dark shell. On the light card they land at ~3.3:1 (muted) for
-  0.71rem text, so the rail's playtime and "last played" lines become hard to
-  read. Solid ink mixes keep both lines above 4.5:1 in the light appearance.
-*/
-[data-theme="light"] .home-continue-tile-meta {
-  color: color-mix(in srgb, var(--ink) 95%, transparent);
-}
-
-[data-theme="light"] .home-continue-tile-meta--muted {
-  color: color-mix(in srgb, var(--ink) 86%, transparent);
-}
-
-.home-continue-tile-resume {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  margin: 6px 11px 11px;
-  min-height: 30px;
-  padding: 0 10px;
-  border-radius: var(--r-sm, 8px);
-  border: 1px solid color-mix(in srgb, var(--accent) 34%, transparent);
-  background: var(--accent-surface, rgba(118, 185, 0, 0.1));
-  color: var(--accent);
-  font: inherit;
-  font-size: 0.76rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background-color 120ms ease, border-color 120ms ease;
-}
-
-.home-continue-tile-resume:hover {
-  background: var(--accent-surface-strong, rgba(118, 185, 0, 0.18));
-  border-color: color-mix(in srgb, var(--accent) 54%, transparent);
 }
 
 /* ======================================================
@@ -15063,13 +14794,6 @@ body {
   }
 }
 
-/* Last launch route on the "continue playing" tile: a quiet third line, and
-   only when a non-default server was used (otherwise every tile carries it). */
-.home-continue-tile-route {
-  color: var(--accent);
-  font-weight: 600;
-}
-
 /* --- Settings backup card (Settings › Account) --- */
 .settings-backup-card {
   margin-top: 18px;
@@ -15247,15 +14971,6 @@ body {
   mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 22px), transparent 100%);
 }
 
-/* --- Continue rail tiles: same depth language as the cards --- */
-.home-continue-tile {
-  transition: transform var(--t-normal), border-color var(--t-normal), box-shadow var(--t-normal);
-}
-
-.home-continue-tile:hover {
-  box-shadow: var(--shadow-md), 0 0 0 1px color-mix(in srgb, var(--accent) 14%, transparent);
-}
-
 /* --- Toolbar chips: unify the hover ring with the accent --- */
 .home-filter-chip:hover,
 .library-quick-chip:hover {
@@ -15303,7 +15018,6 @@ body {
 
 /* --- Focus ring: one consistent, visible ring for keyboard visitors --- */
 .game-card:focus-visible,
-.home-continue-tile-resume:focus-visible,
 .home-hero-play:focus-visible,
 .home-free-add:focus-visible {
   outline: 2px solid var(--accent);
@@ -15321,7 +15035,6 @@ body {
   .game-card-image,
   .game-card-image-wrapper::after,
   .game-card-play-button,
-  .home-continue-tile,
   .home-hero-play,
   .home-hero-details,
   .game-details-play {
@@ -15381,7 +15094,6 @@ body {
 }
 
 /* --- Buttons across the shell: consistent press feedback --- */
-.home-continue-tile-resume:active,
 .home-free-add:active,
 .game-details-play:active,
 .settings-backup-btn:active {
@@ -15395,7 +15107,6 @@ body {
   }
 
   .game-card-store-chip:hover,
-  .home-continue-tile-resume:active,
   .home-free-add:active,
   .game-details-play:active,
   .settings-backup-btn:active {
@@ -15748,25 +15459,29 @@ body {
 }
 
 /* --- 4a. Catalog actions follow the interaction mode -----------------------
-   The per-card buttons (play, details, favourite) were revealed by `:hover`. A
-   finger never hovers, so tapping a poster only changed the selection
-   highlight, and the play button — the only way to launch a game from the
-   catalog — could not be reached at all.
+   The per-card buttons were revealed by `:hover`. A finger never hovers, so
+   tapping a poster only changed the selection highlight, and both the
+   favourite/details actions and the play button were unreachable without a
+   second tap.
 
-   This is now driven by the mode the user picked, not by the pointer query:
-   `data-interaction-mode` is painted on <html> from `settings.interactionMode`,
-   so choosing "tablet" turns the buttons on for *any* machine (a laptop with a
-   mouse, a tablet with a keyboard attached), and choosing "desktop" turns them
-   back into hover affordances. `hybrid` keeps them visible too: on a
-   touch-screen laptop the first tap is what would have entered `:hover`, and it
-   is swallowed before the buttons appear.
+   Which of them stay on screen is now driven by the mode the user picked, not
+   by the pointer query: `data-interaction-mode` is painted on <html> from
+   `settings.interactionMode`, so choosing "tablet" turns them on for *any*
+   machine (a laptop with a mouse, a tablet with a keyboard attached), and
+   choosing "desktop" turns them back into hover affordances.
+
+   `hybrid` (タブレットパソコン) deliberately keeps the launch button on its
+   hover reveal and shows only the favourite/details pair permanently. The
+   request was explicit: on a tablet PC the game-start button must not be shown
+   all the time. Those two buttons cannot hover into existence on a finger, so
+   they are the half that has to be permanent; the launch control stays on
+   hover, exactly as on the desktop, and the details view still launches the
+   game.
 
    The selectors repeat the hover rule at equal specificity and sit later in the
    file, so they win without an `!important`. */
 [data-interaction-mode="tablet"] .game-card .game-card-play-button,
-[data-interaction-mode="tablet"] .game-card:hover .game-card-play-button,
-[data-interaction-mode="hybrid"] .game-card .game-card-play-button,
-[data-interaction-mode="hybrid"] .game-card:hover .game-card-play-button {
+[data-interaction-mode="tablet"] .game-card:hover .game-card-play-button {
   opacity: 1;
   transform: none;
   pointer-events: auto;
@@ -15779,30 +15494,29 @@ body {
   pointer-events: auto;
 }
 
-/* Desktop and tablet-PC keep the catalog buttons at their designed size. They
-   were being inflated to 42-48px, which is touch-target logic applied to a
-   machine that has a mouse: on a full-width poster grid it read as oversized
-   furniture rather than a control. Making them *visible* is the part a
-   mouse-less user needs; making them *big* is only justified where the pointer
-   really is a finger, so the sizes live in the `(pointer: coarse)` block below
-   (with an explicit override for tablet mode, which means "by touch" whatever
-   the hardware reports).
+/* The catalog buttons stay at their designed size. They were being inflated to
+   42-48px, which is touch-target logic applied to a machine that has a mouse:
+   on a full-width poster grid it read as oversized furniture rather than a
+   control. Making them *visible* is the part a mouse-less user needs; making
+   them *big* is only justified where the pointer really is a finger, so the
+   sizes live in the `(pointer: coarse)` block below (with an explicit override
+   for tablet mode, which means "by touch" whatever the hardware reports).
 
-   The play button stays 44px everywhere — it is the launch control — and
-   `transform: none` above cancels the idle 0.86 scale, so 44px is its real hit
-   area rather than the desktop's visually-shrunk 38px. */
+   The tablet play button keeps its 44px launch target, and `transform: none`
+   above cancels the idle 0.86 scale, so 44px is its real hit area rather than
+   the desktop's visually-shrunk 38px. */
 
-/* On a touch screen the play affordance gets one more step. Scoped to the
-   pointer query rather than the mode: a mouse-only machine set to `tablet` does
-   not need a bigger button than its cursor needs.
- 
+/* On a touch screen the tablet play affordance gets one more step. Scoped to
+   the pointer query rather than the mode: a mouse-only machine set to `tablet`
+   does not need a bigger button than its cursor needs.
+
    Deliberately `(pointer: coarse)` only, unlike every other block in this file:
    on a touch-screen laptop the primary pointer is a mouse, so this one extra
    size step is exactly what does not belong there. The 44px launch target is
-   already guaranteed by the rules above. */
+   already guaranteed by the mode rule above. Tablet PC is not listed: it has no
+   always-visible launch button left to enlarge. */
 @media (pointer: coarse) {
-  [data-interaction-mode="tablet"] .game-card .game-card-play-button,
-  [data-interaction-mode="hybrid"] .game-card .game-card-play-button {
+  [data-interaction-mode="tablet"] .game-card .game-card-play-button {
     width: 48px;
     height: 48px;
   }
@@ -15818,7 +15532,6 @@ body {
    touch support is not advertised still gets the larger targets. */
 @media (pointer: coarse), (any-pointer: coarse) {
   .home-free-add,
-  .home-continue-tile-resume,
   .library-quick-chip,
   .home-filter-chip,
   .media-card-action,
@@ -15862,7 +15575,6 @@ body {
   /* iOS paints a translucent grey box over a tapped element, which on a poster
      reads as a rendering glitch. */
   .game-card,
-  .home-continue-tile,
   .home-free-item,
   .media-card {
     -webkit-tap-highlight-color: transparent;

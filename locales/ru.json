@@ -171,11 +171,6 @@
       "playNow": "Play Now",
       "variant": "{{variant}}",
       "storeCount": "{{count}} stores"
-    },
-    "continuePlaying": {
-      "railTitle": "Продолжить игру",
-      "neverPlayed": "Не играли",
-      "sessionCount": "Сессий: {{count}}"
     }
   },
   "library": {

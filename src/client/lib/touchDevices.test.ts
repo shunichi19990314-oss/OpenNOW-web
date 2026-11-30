@@ -150,6 +150,7 @@ describe("interaction mode", () => {
     // No behaviour change for a machine that has never seen a touchscreen.
     expect(resolveInteractionCapabilities("desktop")).toEqual({
       catalogActionsAlwaysVisible: false,
+      catalogLaunchAlwaysVisible: false,
       touchSizedTargets: false,
       gamepad: false,
       hidePointer: false,
@@ -160,6 +161,8 @@ describe("interaction mode", () => {
   it("shows the catalog buttons in tablet mode, with the gamepad and no pointer", () => {
     const tablet = resolveInteractionCapabilities("tablet");
     expect(tablet.catalogActionsAlwaysVisible).toBe(true);
+    // A tablet has nowhere else to launch from, so the launch button stays too.
+    expect(tablet.catalogLaunchAlwaysVisible).toBe(true);
     expect(tablet.gamepad).toBe(true);
     expect(tablet.hidePointer).toBe(true);
     // Pointer lock has no meaning for a finger and both iPadOS and Android
@@ -173,6 +176,10 @@ describe("interaction mode", () => {
     const hybrid = resolveInteractionCapabilities("hybrid");
     expect(hybrid.catalogActionsAlwaysVisible).toBe(true);
     expect(hybrid.touchSizedTargets).toBe(true);
+    // Requested: in tablet-PC mode the game-start button must not be on screen
+    // all the time. The favourite/details pair is what a finger cannot hover
+    // into existence, so that is what stays permanent.
+    expect(hybrid.catalogLaunchAlwaysVisible).toBe(false);
     expect(hybrid.hidePointer).toBe(false);
     expect(hybrid.pointerLock).toBe(true);
     // A touch-screen laptop that has not asked for an on-screen gamepad should

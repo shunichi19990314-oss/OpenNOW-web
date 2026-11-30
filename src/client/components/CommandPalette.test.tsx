@@ -4,9 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { GameInfo } from "@shared/gfn";
 
 import { CommandPalette } from "./CommandPalette";
-import { ContinuePlayingRail } from "./ContinuePlayingRail";
 import { HomePage } from "./HomePage";
-import { summarizeRecentActivity } from "../lib/localPreferences";
 
 /**
  * Render-level guards for the two new catalog surfaces.
@@ -67,51 +65,6 @@ describe("CommandPalette", () => {
     );
     expect(idle).not.toContain("stream:toggleStats");
     expect(idle).toContain("page:home");
-  });
-});
-
-describe("ContinuePlayingRail", () => {
-  const entries = summarizeRecentActivity(
-    [
-      { ...game("1", "Alpha"), lastPlayed: "2026-01-02T00:00:00.000Z" },
-      game("2", "Beta"),
-    ],
-    { "2": { totalSeconds: 7200, lastPlayedAt: "2026-02-01T00:00:00.000Z", sessionCount: 3 } },
-  );
-
-  it("renders a tile per recent game with its playtime", () => {
-    const markup = renderToStaticMarkup(
-      <ContinuePlayingRail entries={entries} onPlay={() => {}} onDetails={() => {}} />,
-    );
-    expect(markup).toContain("home-continue-row");
-    expect(markup).toContain("Beta");
-    // Playtime units follow the UI language: this used to assert the
-    // hard-coded English "2 h" that leaked into the Japanese rail.
-    expect(markup).toContain("2時間");
-    expect(markup).toContain("Alpha");
-  });
-
-  it("renders nothing without activity", () => {
-    const markup = renderToStaticMarkup(
-      <ContinuePlayingRail entries={[]} onPlay={() => {}} onDetails={() => {}} />,
-    );
-    expect(markup).toBe("");
-  });
-
-  it("honours the limit", () => {
-    const many = summarizeRecentActivity(
-      [game("1", "A"), game("2", "B"), game("3", "C")],
-      {
-        "1": { totalSeconds: 3600, lastPlayedAt: "2026-03-01T00:00:00.000Z", sessionCount: 1 },
-        "2": { totalSeconds: 3600, lastPlayedAt: "2026-02-01T00:00:00.000Z", sessionCount: 1 },
-        "3": { totalSeconds: 3600, lastPlayedAt: "2026-01-01T00:00:00.000Z", sessionCount: 1 },
-      },
-    );
-    const markup = renderToStaticMarkup(
-      <ContinuePlayingRail entries={many} onPlay={() => {}} onDetails={() => {}} limit={2} />,
-    );
-    expect(markup).toContain("home-continue-tile\"");
-    expect(markup.match(/class="home-continue-tile"/g)).toHaveLength(2);
   });
 });
 

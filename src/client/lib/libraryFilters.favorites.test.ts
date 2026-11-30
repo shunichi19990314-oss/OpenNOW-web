@@ -5,7 +5,7 @@ import type { GameInfo } from "@shared/gfn";
 import ja from "../../../locales/ja.json";
 
 import { gameMatchesLibraryFilters, getLibraryFilterGroups } from "./libraryFilters";
-import { loadPlaytimeStore, summarizeRecentActivity, toggleFavoriteId } from "./localPreferences";
+import { loadPlaytimeStore, toggleFavoriteId } from "./localPreferences";
 
 const t = (key: string) => key;
 
@@ -107,25 +107,6 @@ describe("localPreferences", () => {
     expect(toggleFavoriteId(["a"], "b")).toEqual(["a", "b"]);
     expect(toggleFavoriteId(["a", "b"], "a")).toEqual(["b"]);
     expect(toggleFavoriteId([], "a")).toEqual(["a"]);
-  });
-
-  it("summarizes recent activity by most recent playtime first", () => {
-    const summary = summarizeRecentActivity(
-      [
-        game("1", { lastPlayed: "2026-01-01T00:00:00.000Z" }),
-        game("2"),
-        game("3"),
-      ],
-      {
-        "2": { totalSeconds: 0, lastPlayedAt: "2026-03-01T12:00:00.000Z", sessionCount: 2 },
-        "3": { totalSeconds: 0, lastPlayedAt: "2026-02-01T12:00:00.000Z", sessionCount: 1 },
-      },
-    );
-    expect(summary.map((entry) => entry.game.id)).toEqual(["2", "3", "1"]);
-  });
-
-  it("drops entries without any recorded activity", () => {
-    expect(summarizeRecentActivity([game("1"), game("2")], {})).toEqual([]);
   });
 
   it("normalizes a corrupt playtime payload", () => {

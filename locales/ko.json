@@ -171,11 +171,6 @@
       "playNow": "Play Now",
       "variant": "{{variant}}",
       "storeCount": "{{count}} stores"
-    },
-    "continuePlaying": {
-      "railTitle": "이어서 플레이",
-      "neverPlayed": "플레이 기록 없음",
-      "sessionCount": "{{count}}회 플레이"
     }
   },
   "library": {

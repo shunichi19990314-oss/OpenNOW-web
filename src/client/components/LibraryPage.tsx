@@ -255,7 +255,7 @@ export const LibraryPage = memo(function LibraryPage({
   const playtimeSummaryLine = playtimeSummary.totalSeconds > 0
     ? [
       t("library.playtimeSummary.total", {
-        time: formatTotalPlaytime(playtimeSummary.totalSeconds, t("home.continuePlaying.neverPlayed"), playtimeUnits(t)),
+        time: formatTotalPlaytime(playtimeSummary.totalSeconds, t("library.lastPlayed.never"), playtimeUnits(t)),
       }),
       t("library.playtimeSummary.played", {
         played: playtimeSummary.playedGames,
@@ -264,7 +264,7 @@ export const LibraryPage = memo(function LibraryPage({
       playtimeSummary.topGame
         ? t("library.playtimeSummary.top", {
           title: playtimeSummary.topGame.title,
-          time: formatTotalPlaytime(playtimeSummary.topGameSeconds, t("home.continuePlaying.neverPlayed"), playtimeUnits(t)),
+          time: formatTotalPlaytime(playtimeSummary.topGameSeconds, t("library.lastPlayed.never"), playtimeUnits(t)),
         })
         : null,
     ].filter((part): part is string => Boolean(part)).join(" · ")
@@ -633,7 +633,7 @@ export const LibraryPage = memo(function LibraryPage({
             // One row only: the relative time already appears above, repeating
             // it next to the total made the card look inconsistent.
             <div className="library-playtime" title={t("library.totalPlaytime")}>
-              <span>{formatTotalPlaytime(totalPlaytime, t("home.continuePlaying.neverPlayed"), playtimeUnits(t))}</span>
+              <span>{formatTotalPlaytime(totalPlaytime, t("library.lastPlayed.never"), playtimeUnits(t))}</span>
             </div>
           )}
         </div>

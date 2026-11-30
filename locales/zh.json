@@ -171,11 +171,6 @@
       "playNow": "Play Now",
       "variant": "{{variant}}",
       "storeCount": "{{count}} stores"
-    },
-    "continuePlaying": {
-      "railTitle": "继续游玩",
-      "neverPlayed": "从未游玩",
-      "sessionCount": "{{count}} 次会话"
     }
   },
   "library": {

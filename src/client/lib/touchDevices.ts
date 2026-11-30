@@ -233,13 +233,23 @@ export function resolveTouchGamepadDefault(
  */
 export interface InteractionCapabilities {
   /**
-   * The catalog's per-card buttons (play, favourite, details) are always
-   * visible instead of appearing on `:hover`.
+   * The catalog's per-card buttons are always visible instead of appearing on
+   * `:hover`.
    *
    * This is the reported one: a finger cannot hover, so on a tablet the buttons
    * were unreachable until a second tap. `desktop` keeps the hover reveal.
    */
   catalogActionsAlwaysVisible: boolean;
+  /**
+   * The catalog's launch (play) button is always visible too, on top of the
+   * favourite/details pair above.
+   *
+   * A tablet has nowhere else to launch from, so it keeps the always-on launch
+   * button. Tablet PC does not: it was explicitly asked for the start button to
+   * *not* be permanently on screen there. It keeps the desktop behaviour —
+   * hover reveals it — and the details view still launches the game.
+   */
+  catalogLaunchAlwaysVisible: boolean;
   /** Touch-sized targets on top of the desktop layout (44px controls, 16px fields). */
   touchSizedTargets: boolean;
   /** On-screen sticks and buttons. */
@@ -301,6 +311,7 @@ export function resolveInteractionCapabilities(mode: InteractionMode): Interacti
     case "tablet":
       return {
         catalogActionsAlwaysVisible: true,
+        catalogLaunchAlwaysVisible: true,
         touchSizedTargets: true,
         gamepad: true,
         hidePointer: true,
@@ -311,6 +322,9 @@ export function resolveInteractionCapabilities(mode: InteractionMode): Interacti
       // away: the pointer stays, and pointer lock still works.
       return {
         catalogActionsAlwaysVisible: true,
+        // The reported one for this mode: the game-start button must not sit on
+        // every poster all the time. It keeps its hover reveal.
+        catalogLaunchAlwaysVisible: false,
         touchSizedTargets: true,
         gamepad: false,
         hidePointer: false,
@@ -320,6 +334,7 @@ export function resolveInteractionCapabilities(mode: InteractionMode): Interacti
     default:
       return {
         catalogActionsAlwaysVisible: false,
+        catalogLaunchAlwaysVisible: false,
         touchSizedTargets: false,
         gamepad: false,
         hidePointer: false,

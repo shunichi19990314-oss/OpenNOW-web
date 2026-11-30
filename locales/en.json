@@ -205,18 +205,8 @@
       "variant": "{{variant}}",
       "storeCount": "{{count}} stores"
     },
-    "continuePlaying": {
-      "kicker": "Continue playing",
-      "play": "Play",
-      "railTitle": "Continue playing",
-      "neverPlayed": "Never played",
-      "sessionCount": "{{count}} sessions",
-      "resumeOnRoute": "Resume on this server",
-      "routeHint": "Last played on: {{route}}"
-    },
     "hero": {
       "play": "Play",
-      "resume": "Resume",
       "details": "Details",
       "carouselLabel": "Featured games",
       "dotLabel": "Show slide {{index}}"
@@ -1032,8 +1022,8 @@
       },
       "interactionModeHint": {
         "desktop": "Mouse and keyboard. The catalog buttons appear on hover, and pointer lock and hover affordances are used.",
-        "hybrid": "Keyboard and touch together: 44px touch targets and always-visible catalog buttons, while the mouse cursor, hover and pointer lock keep working.",
-        "tablet": "Touch only. The catalog buttons are always visible, the on-screen gamepad is used, and the in-game mouse pointer is hidden. Pointer lock is not used."
+        "hybrid": "Keyboard and touch together: 44px touch targets and always-visible favourite/details buttons, while the mouse cursor, hover and pointer lock keep working. The game-start button appears on hover.",
+        "tablet": "Touch only. The catalog buttons, including the game-start button, are always visible, the on-screen gamepad is used, and the in-game mouse pointer is hidden. Pointer lock is not used."
       },
       "touchGamepad": "Touch gamepad overlay",
       "touchGamepadHint": "Show on-screen sticks and buttons while streaming on touch devices. Input is sent to the game as a virtual controller.",

@@ -171,11 +171,6 @@
       "playNow": "Play Now",
       "variant": "{{variant}}",
       "storeCount": "{{count}} stores"
-    },
-    "continuePlaying": {
-      "railTitle": "Continuă jocul",
-      "neverPlayed": "Niciodată jucat",
-      "sessionCount": "{{count}} sesiuni"
     }
   },
   "library": {
