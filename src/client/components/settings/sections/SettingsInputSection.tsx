@@ -333,6 +333,8 @@ export function SettingsInputSection({ settings, showAll, handleChange }: Settin
             </label>
             <SelectDropdown
               id="interactionMode"
+              // Sized for "タブレットパソコン"; see `.settings-select--interaction-mode`.
+              className="settings-select settings-select--interaction-mode"
               value={settings.interactionMode}
               options={[
                 { value: "desktop", label: t("settings.input.interactionModeValue.desktop") },

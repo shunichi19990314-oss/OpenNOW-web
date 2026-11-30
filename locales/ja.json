@@ -933,7 +933,7 @@
       "nativeCursorOverlay": "ネイティブカーソルオーバーレイ",
       "nativeCursorOverlayHint": "WebRTC のみ。NVIDIA の cursor_channel を使ってローカルにカーソルをオーバーレイ表示します。オフにするとカーソル描画はサーバー側のストリームに任されます。",
       "interactionMode": "操作モード",
-      "interactionModeDetected": "検出: {mode}",
+      "interactionModeDetected": "検出: {{mode}}",
       "interactionModeValue": {
         "desktop": "パソコン",
         "hybrid": "タブレットパソコン",

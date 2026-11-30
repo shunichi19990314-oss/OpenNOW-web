@@ -2450,6 +2450,25 @@ body,
   white-space: nowrap;
 }
 
+/* Options are what the user is choosing from, so they must never be elided. The
+   width that makes this safe comes from the trigger (below), not from the menu
+   growing past it: a `max-content` menu would extend past the settings panel's
+   right edge, which is a worse bug than the truncation it fixes. */
+.select-dropdown__option .select-dropdown__option-label {
+  overflow: visible;
+  text-overflow: clip;
+}
+
+/* The interaction-mode selector has to fit its longest option
+   ("タブレットパソコン"). The trigger was sized by its grid column, so with the
+   short default value ("パソコン") both the closed label and the menu — which is
+   `min-width: 100%` of the trigger — elided to "パソ…" / "タブレッ…", i.e. the
+   user could not read the choice they were making. Sizing the trigger is the
+   contained fix: the menu follows it without ever growing past the row. */
+.settings-select--interaction-mode {
+  min-width: min(190px, 100%);
+}
+
 .select-dropdown__chevron {
   flex-shrink: 0;
   color: var(--ink-muted);
@@ -5189,17 +5208,24 @@ button.game-card-store-chip.owned.active:hover {
   font-weight: 800;
   line-height: 1;
   letter-spacing: 0.04em;
-  text-transform: uppercase;
   white-space: nowrap;
+  /* `text-transform` is per-badge, not here. Applying it to every badge broke
+     two things at once: it upper-cased Japanese text, where it does nothing
+     useful, and it mangled a label that renders a value inline — the mode badge
+     showed "検出: {MODE}", which reads as a broken placeholder rather than the
+     detected mode it is actually reporting. The Latin status badges (GPU/CPU/
+     BETA) opt in below. */
 }
 
 .settings-inline-badge--beta {
+  text-transform: uppercase;
   color: var(--accent);
   background: var(--accent-surface);
   border-color: rgba(var(--accent-rgb), 0.24);
 }
 
 .settings-inline-badge--codec {
+  text-transform: uppercase;
   margin-left: 2px;
 }
 
@@ -15753,12 +15779,33 @@ body {
   pointer-events: auto;
 }
 
-/* `transform: none` above cancels the idle 0.86 scale, so 48px is the real hit
-   area; the desktop keeps its 44px pop-in. */
-[data-interaction-mode="tablet"] .game-card .game-card-play-button,
-[data-interaction-mode="hybrid"] .game-card .game-card-play-button {
-  width: 48px;
-  height: 48px;
+/* Desktop and tablet-PC keep the catalog buttons at their designed size. They
+   were being inflated to 42-48px, which is touch-target logic applied to a
+   machine that has a mouse: on a full-width poster grid it read as oversized
+   furniture rather than a control. Making them *visible* is the part a
+   mouse-less user needs; making them *big* is only justified where the pointer
+   really is a finger, so the sizes live in the `(pointer: coarse)` block below
+   (with an explicit override for tablet mode, which means "by touch" whatever
+   the hardware reports).
+
+   The play button stays 44px everywhere — it is the launch control — and
+   `transform: none` above cancels the idle 0.86 scale, so 44px is its real hit
+   area rather than the desktop's visually-shrunk 38px. */
+
+/* On a touch screen the play affordance gets one more step. Scoped to the
+   pointer query rather than the mode: a mouse-only machine set to `tablet` does
+   not need a bigger button than its cursor needs.
+ 
+   Deliberately `(pointer: coarse)` only, unlike every other block in this file:
+   on a touch-screen laptop the primary pointer is a mouse, so this one extra
+   size step is exactly what does not belong there. The 44px launch target is
+   already guaranteed by the rules above. */
+@media (pointer: coarse) {
+  [data-interaction-mode="tablet"] .game-card .game-card-play-button,
+  [data-interaction-mode="hybrid"] .game-card .game-card-play-button {
+    width: 48px;
+    height: 48px;
+  }
 }
 
 /* --- 4b. Touch-sized targets ----------------------------------------------
@@ -15785,12 +15832,20 @@ body {
     min-width: 44px;
   }
 
-  /* The quick actions are a two-to-three button row inside a poster tile, so
-     they get 42px rather than the full 44px: that keeps them tappable without
-     the row growing wider than the tile and clipping its last button. */
+  /* Quick actions keep the 44px floor only where a finger is the pointer. On a
+     touch-screen laptop (`any-pointer: coarse`) the mouse is still the primary
+     pointer, and growing these to 42px was what made them look oversized. */
   .game-card-quick-button {
-    min-width: 42px;
-    min-height: 42px;
+    min-width: 32px;
+    min-height: 32px;
+  }
+
+  /* Tablet mode is the user saying "I am playing by touch", so it keeps the
+     larger target even here. This has to out-specify the rule above (two
+     classes beat one) and come after it. */
+  [data-interaction-mode="tablet"] .game-card-quick-button {
+    min-width: 44px;
+    min-height: 44px;
   }
 
   /* A 6px track with a 16px knob cannot be grabbed accurately. */
