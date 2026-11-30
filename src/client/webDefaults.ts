@@ -264,7 +264,9 @@ export const WEB_DEFAULT_SETTINGS: Settings = {
   // touch-first device when the user has never changed it, so a tablet gets
   // on-screen controls without a trip to Settings; a stored value always wins.
   touchGamepadEnabled: false,
-  tabletModeEnabled: false,
+  // Resolved against the device on first load (`readSettings`); `desktop` is
+  // the default for everything that cannot report a touchscreen.
+  interactionMode: "desktop",
   autoCheckForUpdates: false,
   updateChannel: "stable",
   allowEscapeToExitFullscreen: false,

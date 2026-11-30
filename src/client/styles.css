@@ -4200,10 +4200,15 @@ body,
   color: var(--accent-on);
   transform: translateY(-1px);
 }
-/* A finger cannot hover, so the hover-revealed actions are always visible.
-   `(hover: none)` alone only covers devices with *no* hovering pointer: a
+/* Capability fallback for the catalog's hover-revealed actions, ahead of the
+   interaction-mode rules further down (which is where this is normally decided).
+   It exists so a device that *cannot* hover still gets the buttons even before
+   the mode attribute is painted, and so a machine with no hover at all is not
+   dependent on a stored setting.
+
+   `(hover: none)` alone only covers devices with no hovering pointer: a
    touch-screen laptop reports `hover: hover` for its trackpad and never took
-   this branch, so its quick actions stayed invisible until a second tap. */
+   this branch, hence `any-pointer: coarse` as well. */
 @media (hover: none), (any-pointer: coarse) {
   .game-card-quick-actions {
     opacity: 1;
@@ -15716,44 +15721,55 @@ body {
   padding-left: max(var(--rail-w), env(safe-area-inset-left));
 }
 
-/* --- 4. Touch targets ------------------------------------------------------
+/* --- 4a. Catalog actions follow the interaction mode -----------------------
+   The per-card buttons (play, details, favourite) were revealed by `:hover`. A
+   finger never hovers, so tapping a poster only changed the selection
+   highlight, and the play button — the only way to launch a game from the
+   catalog — could not be reached at all.
+
+   This is now driven by the mode the user picked, not by the pointer query:
+   `data-interaction-mode` is painted on <html> from `settings.interactionMode`,
+   so choosing "tablet" turns the buttons on for *any* machine (a laptop with a
+   mouse, a tablet with a keyboard attached), and choosing "desktop" turns them
+   back into hover affordances. `hybrid` keeps them visible too: on a
+   touch-screen laptop the first tap is what would have entered `:hover`, and it
+   is swallowed before the buttons appear.
+
+   The selectors repeat the hover rule at equal specificity and sit later in the
+   file, so they win without an `!important`. */
+[data-interaction-mode="tablet"] .game-card .game-card-play-button,
+[data-interaction-mode="tablet"] .game-card:hover .game-card-play-button,
+[data-interaction-mode="hybrid"] .game-card .game-card-play-button,
+[data-interaction-mode="hybrid"] .game-card:hover .game-card-play-button {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+[data-interaction-mode="tablet"] .game-card-quick-actions,
+[data-interaction-mode="hybrid"] .game-card-quick-actions {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+/* `transform: none` above cancels the idle 0.86 scale, so 48px is the real hit
+   area; the desktop keeps its 44px pop-in. */
+[data-interaction-mode="tablet"] .game-card .game-card-play-button,
+[data-interaction-mode="hybrid"] .game-card .game-card-play-button {
+  width: 48px;
+  height: 48px;
+}
+
+/* --- 4b. Touch-sized targets ----------------------------------------------
    44px is the floor in Apple's and Google's published guidance. These controls
    were 28-34px, which is unreliably tappable on a tablet or with a finger on a
    touch-screen laptop.
 
-   The hover-revealed controls in this block are enabled here too: a touch-screen
-   laptop only enters `:hover` after the first tap, which is swallowed, so a
-   mouse-only `opacity: 0` left them invisible until a second attempt. */
+   Reached two ways: the pointer query (which needs no stored setting) and the
+   explicit mode, so a user who picked "hybrid"/"tablet" on a machine whose
+   touch support is not advertised still gets the larger targets. */
 @media (pointer: coarse), (any-pointer: coarse) {
-  /* The play button is the only way to launch a game from the catalog, and it
-     was revealed by `:hover`. A finger never hovers, so tapping a poster only
-     changed the selection highlight: the single most important control in the
-     app could not be reached on a tablet at all.
-
-     The selectors repeat the hover rule at equal specificity and sit later in
-     the file, so they win here without an `!important`. */
-  .game-card .game-card-play-button,
-  .game-card:hover .game-card-play-button {
-    opacity: 1;
-    transform: none;
-    pointer-events: auto;
-  }
-
-  /* `transform: none` above cancels the idle 0.86 scale, so 48px is the real
-     hit area; the desktop keeps its 44px pop-in. */
-  .game-card .game-card-play-button {
-    width: 48px;
-    height: 48px;
-  }
-
-  /* A finger cannot hover to reveal the quick actions either, so they are
-     always visible. */
-  .game-card-quick-actions {
-    opacity: 1;
-    transform: none;
-    pointer-events: auto;
-  }
-
   .home-free-add,
   .home-continue-tile-resume,
   .library-quick-chip,

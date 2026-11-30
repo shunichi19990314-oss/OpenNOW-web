@@ -41,6 +41,26 @@ const tabletRoot = postcss.parse(
  */
 const TOUCH_MEDIA_NEEDLES = ["(pointer: coarse)", "(any-pointer: coarse)"];
 
+/**
+ * Rules keyed on the interaction mode attribute.
+ *
+ * The catalog's per-card buttons are decided here rather than by the pointer
+ * query, because the mode is an explicit choice: "tablet" must turn the buttons
+ * on for a machine with a mouse, and "desktop" must turn them back into hover
+ * affordances even on a touchscreen.
+ */
+function modeRules(): Rule[] {
+  const found: Rule[] = [];
+  root.walkRules((rule) => {
+    if (rule.selector.includes("[data-interaction-mode=")) found.push(rule);
+  });
+  return found;
+}
+
+function modeSelectors(): string[] {
+  return modeRules().flatMap(selectorList);
+}
+
 function touchRules(): Rule[] {
   return TOUCH_MEDIA_NEEDLES.flatMap((needle) => rulesInMedia(needle));
 }
@@ -152,32 +172,20 @@ describe("tablet: focus zoom", () => {
 
 describe("tablet: touch targets", () => {
   it("reveals the poster quick actions without a hover", () => {
-    let declared: Map<string, string> | undefined;
-    for (const atRule of tabletRoot.nodes.filter(
-      (node): node is AtRule => node.type === "atrule" && node.params.includes("(pointer: coarse)"),
-    )) {
-      atRule.walkRules((rule) => {
-        if (rule.selector.replace(/\s+/g, " ").trim() === ".game-card-quick-actions") {
-          const map = new Map<string, string>();
-          rule.walkDecls((decl) => {
-            map.set(decl.prop, decl.value);
-          });
-          declared = map;
-        }
-      });
-    }
-    expect(declared).toBeDefined();
-    expect(declared!.get("opacity")).toBe("1");
-    expect(declared!.get("pointer-events")).toBe("auto");
+    // Same rule as the play button: a finger cannot hover, so the actions have
+    // to be visible whenever the mode is not `desktop`.
+    const selectors = modeSelectors();
+    expect(selectors).toContain("[data-interaction-mode=\"tablet\"] .game-card-quick-actions");
+    expect(selectors).toContain("[data-interaction-mode=\"hybrid\"] .game-card-quick-actions");
+    expect(selectors).not.toContain("[data-interaction-mode=\"desktop\"] .game-card-quick-actions");
   });
 
   it("makes the play button reachable without a hover", () => {
     // The launch control. `opacity: 0; pointer-events: none` until `:hover`
     // meant a tap could never start a game on a tablet — the whole report in
     // one rule.
-    const coarseRules = touchRules();
-    const playRule = coarseRules.find((rule) =>
-      selectorList(rule).includes(".game-card .game-card-play-button"),
+    const playRule = modeRules().find((rule) =>
+      selectorList(rule).includes("[data-interaction-mode=\"tablet\"] .game-card .game-card-play-button"),
     );
     expect(playRule).toBeDefined();
 
@@ -322,6 +330,46 @@ describe("tablet: dialog height", () => {
 
     expect(unpaired).toEqual([]);
     expect(pairs).toBeGreaterThan(9);
+  });
+});
+
+describe("interaction mode drives the catalog buttons", () => {
+  it("shows them in tablet and hybrid, and not in desktop", () => {
+    // The reported request: the catalog buttons belong to tablet mode. They are
+    // keyed on the explicit mode, so choosing "tablet" on a laptop with a mouse
+    // still shows them, and choosing "desktop" on a touchscreen returns them to
+    // hover affordances.
+    const selectors = modeSelectors();
+    for (const mode of ["tablet", "hybrid"]) {
+      expect(selectors).toContain(`[data-interaction-mode="${mode}"] .game-card .game-card-play-button`);
+      expect(selectors).toContain(`[data-interaction-mode="${mode}"] .game-card-quick-actions`);
+    }
+    expect(selectors.some((selector) => selector.includes('game-card'))).toBe(true);
+    // `desktop` must have no rules at all: its presentation is the base sheet.
+    const desktopRules = modeSelectors().filter((selector) =>
+      selector.startsWith('[data-interaction-mode="desktop"]'),
+    );
+    expect(desktopRules).toEqual([]);
+  });
+
+  it("keeps the desktop base rule hover-hidden, so the mode rules are what change it", () => {
+    // If the base rule were already `opacity: 1`, the mode attribute would be
+    // decorative and "desktop" could not turn the buttons back off.
+    expect(declarations(".game-card-quick-actions", root, true).get("opacity")).toBe("0");
+    expect(declarations(".game-card-play-button", root, true).get("opacity")).toBe("0");
+  });
+
+  it("beats the hover rule by sitting later at equal specificity", () => {
+    // The mode rules deliberately repeat the `:hover` selector so they win on
+    // source order without `!important`.
+    const selectors = modeSelectors();
+    expect(selectors).toContain(
+      '[data-interaction-mode="tablet"] .game-card:hover .game-card-play-button',
+    );
+    const hoverIndex = cssSource.indexOf(".game-card:hover .game-card-play-button");
+    const modeIndex = cssSource.indexOf('[data-interaction-mode="tablet"] .game-card .game-card-play-button');
+    expect(hoverIndex).toBeGreaterThanOrEqual(0);
+    expect(modeIndex).toBeGreaterThan(hoverIndex);
   });
 });
 

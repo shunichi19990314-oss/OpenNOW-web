@@ -18,6 +18,26 @@ import { normalizeStreamPreferences } from "./stream";
 
 export type AppAccentColor = "green" | "blue" | "violet" | "rose" | "coral" | "amber" | "white";
 export type AppTheme = "light" | "dark" | "auto";
+
+/**
+ * How the machine is going to be driven.
+ *
+ * - `desktop`: mouse and keyboard. Hover affordances, pointer lock, relative
+ *   mouse look — today's presentation, unchanged.
+ * - `hybrid`: a laptop whose screen is also a touchscreen. The keyboard and
+ *   mouse stay first-class, and the touch-sized targets are added on top so a
+ *   finger is never a second-class input.
+ * - `tablet`: touch only. No hover to lean on, so the catalog's action buttons
+ *   are always visible, the on-screen gamepad replaces the mouse look, and the
+ *   pointer the stream draws is hidden.
+ */
+export type InteractionMode = "desktop" | "hybrid" | "tablet";
+
+export const INTERACTION_MODES: readonly InteractionMode[] = ["desktop", "hybrid", "tablet"];
+
+export function isInteractionMode(value: unknown): value is InteractionMode {
+  return value === "desktop" || value === "hybrid" || value === "tablet";
+}
 /**
  * Colour packs from the desktop build's Paper design: the pack supplies the
  * shell, panel and accent colours, and the accent preset above can override
@@ -165,16 +185,17 @@ export interface Settings {
   /** Show an on-screen touch gamepad overlay while streaming on touch devices. */
   touchGamepadEnabled: boolean;
   /**
-   * Tablet mode: drive the stream by touch alone.
+   * How this machine is driven: `desktop`, `hybrid` (a laptop with a
+   * touchscreen and a keyboard) or `tablet`.
    *
-   * Bundles the three things a tablet needs and a desktop does not want forced
-   * on it: the on-screen gamepad, a finger trackpad that moves the in-game
-   * pointer, and suppression of the mouse pointer the stream would otherwise
-   * draw over the video. Read through `resolveTabletMode`, which also implies it
-   * on a touch-first device that has never made a choice — a tablet should not
-   * have to find this switch before it can play.
+   * One choice replaces the old `tabletModeEnabled` boolean because the middle
+   * case is the one that was missing: a touch-screen laptop wants touch-sized
+   * targets *and* its keyboard and mouse, not either extreme. Read through
+   * `resolveInteractionMode`, which also picks a device-appropriate default
+   * before the user has chosen. `tabletModeEnabled` is still accepted from
+   * stored settings and migrated, so an existing choice is not lost.
    */
-  tabletModeEnabled: boolean;
+  interactionMode: InteractionMode;
   /** Automatically check GitHub Releases for app updates in the background */
   autoCheckForUpdates: boolean;
   /** Release channel used for application updates */
