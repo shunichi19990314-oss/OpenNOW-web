@@ -186,7 +186,9 @@ body,
   padding: 7px 12px;
   border-radius: var(--r-full);
   border: 1px solid var(--panel-border);
-  background: rgba(10, 10, 12, 0.95);
+  /* This pill floats over the page and carries `var(--ink)`-coloured text, so
+     it has to follow the appearance like any other panel. */
+  background: color-mix(in srgb, var(--panel) 96%, transparent);
   font-size: 0.74rem;
   font-weight: 600;
   letter-spacing: 0.01em;
@@ -196,13 +198,22 @@ body,
 .auth-refresh-notice--success {
   color: var(--accent);
   border-color: rgba(var(--accent-rgb), 0.35);
-  background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.15), rgba(10, 10, 12, 0.95));
+  background: linear-gradient(
+    180deg,
+    rgba(var(--accent-rgb), 0.15),
+    color-mix(in srgb, var(--panel) 96%, transparent)
+  );
 }
 
 .auth-refresh-notice--warn {
-  color: #facc15;
-  border-color: rgba(250, 204, 21, 0.35);
-  background: linear-gradient(180deg, rgba(250, 204, 21, 0.15), rgba(10, 10, 12, 0.95));
+  /* Amber that still reads on a white pill: 500, not 400. */
+  color: var(--warning);
+  border-color: rgba(250, 204, 21, 0.45);
+  background: linear-gradient(
+    180deg,
+    rgba(250, 204, 21, 0.18),
+    color-mix(in srgb, var(--panel) 96%, transparent)
+  );
 }
 
 
@@ -862,9 +873,7 @@ body,
   padding: 22px;
   border-radius: 18px;
   border: 1px solid color-mix(in srgb, var(--panel-border-solid) 70%, color-mix(in srgb, var(--ink) 8%, transparent));
-  background:
-    linear-gradient(180deg, rgba(19, 22, 25, 0.94), rgba(10, 12, 14, 0.96)),
-    rgba(12, 14, 16, 0.94);
+  background: linear-gradient(180deg, var(--bg-b) 0%, var(--bg-a) 100%);
   box-shadow:
     0 30px 90px rgba(0, 0, 0, 0.56),
     0 0 0 1px color-mix(in srgb, var(--ink) 3%, transparent) inset,
@@ -1522,7 +1531,10 @@ body,
   width: 100%;
   max-width: 380px;
   padding: 32px;
-  background: rgba(21, 21, 24, 0.92);
+  /* Was a fixed dark wash tuned for the dark shell; the card's text is
+     `var(--ink)`, so in the light appearance the card and the text were both
+     near-black. */
+  background: var(--panel);
   border: 1px solid var(--panel-border);
   border-radius: var(--r-xl);
   box-shadow: var(--shadow-lg);
@@ -1711,7 +1723,7 @@ body,
   align-items: center;
   margin: 0 0 18px;
   padding: 14px;
-  background: rgba(21, 21, 24, 0.92);
+  background: var(--card);
   border: 1px solid var(--panel-border-solid);
   border-radius: var(--r-md);
 }
@@ -12711,7 +12723,10 @@ body {
   max-height: min(70vh, 620px);
   border-radius: var(--r-lg, 16px);
   border: 1px solid var(--panel-border-solid, rgba(255, 255, 255, 0.1));
-  background: linear-gradient(180deg, rgba(20, 23, 27, 0.98), rgba(11, 13, 16, 0.99));
+  /* Tokens, not a fixed near-black gradient: the item text is `var(--ink)`,
+     which flips to near-black in the light appearance, so a hard-coded dark
+     panel made every row unreadable (measured 1.7:1 in the report). */
+  background: linear-gradient(180deg, var(--bg-b) 0%, var(--bg-a) 100%);
   box-shadow:
     0 32px 90px rgba(0, 0, 0, 0.6),
     0 0 0 1px color-mix(in srgb, var(--accent) 14%, transparent);
@@ -15495,4 +15510,65 @@ body {
   .media-player-video {
     max-height: calc(100vh - 120px);
   }
+}
+
+/* ======================================================
+   LIGHT APPEARANCE — OVERLAY SURFACES
+   Every dialog in this shell draws its text with `var(--ink)`, and that token
+   is near-black in the light appearance. A surface that hard-codes a dark
+   colour instead of using the panel tokens therefore ends up as dark-on-dark:
+   the command palette measured 1.7:1 for its row labels, i.e. invisible.
+
+   The palette, the login card and the logout confirmation now paint from the
+   tokens. What is left is the second-order problem: the *muted* token is tuned
+   for the near-black dark shell (55% alpha), which lands around 3.2:1 on a
+   white panel — under the 4.5:1 floor for body-sized text. The rules below lift
+   those lines the same way the continue-rail metadata is lifted.
+   ====================================================== */
+
+[data-theme="light"] .command-palette-item-hint,
+[data-theme="light"] .command-palette-group-label,
+[data-theme="light"] .command-palette-footer,
+[data-theme="light"] .command-palette-input::placeholder,
+[data-theme="light"] .command-palette-search-icon,
+[data-theme="light"] .command-palette-shortcut,
+[data-theme="light"] .command-palette-empty span {
+  color: color-mix(in srgb, var(--ink) 72%, transparent);
+}
+
+/* The active row is a translucent accent wash; on white it needs to stay
+   distinguishable from the hover state without dimming its own label. */
+[data-theme="light"] .command-palette-item.is-active {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+[data-theme="light"] .command-palette-backdrop {
+  background:
+    radial-gradient(circle at 50% 8%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 46%),
+    color-mix(in srgb, #0b1220 34%, transparent);
+}
+
+[data-theme="light"] .command-palette-panel {
+  box-shadow:
+    0 32px 90px rgba(15, 23, 42, 0.28),
+    0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+[data-theme="light"] .command-palette-footer kbd,
+[data-theme="light"] .command-palette-shortcut {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  border-color: color-mix(in srgb, var(--ink) 16%, transparent);
+}
+
+[data-theme="light"] .command-palette-clear {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--ink-soft);
+}
+
+/* The logout card already had a light background override; with the base rule
+   on tokens that override is no longer the only thing keeping it readable, so
+   the hint line needs its own lift for the same reason as the palette. */
+[data-theme="light"] .logout-confirm-hint,
+[data-theme="light"] .logout-confirm-note {
+  color: color-mix(in srgb, var(--ink) 72%, transparent);
 }
