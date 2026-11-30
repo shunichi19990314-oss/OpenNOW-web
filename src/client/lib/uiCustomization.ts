@@ -160,8 +160,23 @@ export function applyThemePack(
 
   const ink = light ? { r: 17, g: 24, b: 39 } : { r: 255, g: 255, b: 255 };
   target.style.setProperty("--ink", rgbToHex(ink));
-  target.style.setProperty("--ink-soft", withAlpha(ink, light ? 0.72 : 0.68));
-  target.style.setProperty("--ink-muted", withAlpha(ink, light ? 0.55 : 0.5));
+  /**
+   * Secondary ink alphas.
+   *
+   * These are written as inline styles, which win over every rule in
+   * `styles.css` — so a value chosen here is the one every screen gets, and a
+   * `[data-theme="light"]` override in the sheet cannot rescue it.
+   *
+   * The light values have to hold up on the *panel*, not on the shell. Panels
+   * are mixed 26% toward the pack's `mid` colour, so a tinted pack lands them
+   * well off white: the login card of the reported pack measures
+   * `rgb(186,191,204)`, and 55% ink on it is only 3.27:1 — under the 4.5:1
+   * floor for body text. 0.72 gives 5.07:1 on that same panel and 6.85:1 on
+   * the default near-white one, so the muted tier stays comfortably readable
+   * without collapsing into the primary ink.
+   */
+  target.style.setProperty("--ink-soft", withAlpha(ink, light ? 0.78 : 0.68));
+  target.style.setProperty("--ink-muted", withAlpha(ink, light ? 0.72 : 0.5));
   target.style.setProperty("--panel-border", withAlpha(ink, 0.1));
 
   const accentHex = options.accentOverride && options.accentColor

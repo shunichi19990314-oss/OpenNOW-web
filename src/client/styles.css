@@ -38,6 +38,11 @@
   --error-border: rgba(248, 113, 113, 0.2);
   --warning: #fbbf24;
   --info: #60a5fa;
+  /* Semantic text colours are used for body-sized copy (login status, error
+     banners), not only for icons. The light appearance re-points them below. */
+  --info-ink: #60a5fa;
+  --error-ink: #f87171;
+  --warning-ink: #fbbf24;
   --success: #4ade80;
 
   /* Radii */
@@ -85,6 +90,13 @@
   --ink: #0f172a;
   --ink-soft: #334155;
   --ink-muted: #64748b;
+
+  /* Semantic text. The dark values are tuned for a near-black panel: `#f87171`
+     on a light card is 2.6:1 and `#60a5fa` is 1.4:1, so both were unreadable
+     here. These hold >= 4.5:1 on a white card and still read on a tinted one. */
+  --info-ink: #1e40af;
+  --error-ink: #991b1b;
+  --warning-ink: #92400e;
 }
 
 /* ---------- Reset & Base ---------- */
@@ -1568,7 +1580,9 @@ body,
   background: var(--error-bg);
   border: 1px solid var(--error-border);
   border-radius: var(--r-sm);
-  color: var(--error);
+  /* Error copy is a sentence, so it needs body-text contrast, not the icon
+     red (2.6:1 on a light card). */
+  color: var(--error-ink);
   font-size: 0.8rem;
   font-weight: 500;
 }
@@ -1590,7 +1604,10 @@ body,
   background: rgba(96, 165, 250, 0.08);
   border: 1px solid rgba(96, 165, 250, 0.2);
   border-radius: var(--r-sm);
-  color: #93c5fd;
+  /* A pale blue literal was picked to sit on the dark shell; on a light panel
+     it measured 1.04:1, i.e. the "restoring session" line was invisible. The
+     semantic token carries the readable value for each appearance. */
+  color: var(--info-ink);
   font-size: 0.8rem;
   font-weight: 500;
 }
@@ -4637,7 +4654,7 @@ button.game-card-store-chip.owned.active:hover {
   padding: 3px 8px;
   border-radius: 999px;
   background: rgba(96, 165, 250, 0.12);
-  color: var(--info);
+  color: var(--info-ink);
   font-size: 0.67rem;
   font-weight: 700;
   letter-spacing: 0.05em;
@@ -5982,7 +5999,8 @@ button.game-card-store-chip.owned.active:hover {
 
 .settings-input-hint {
   font-size: 0.82rem;
-  color: var(--error);
+  /* A sentence, not an icon: needs body contrast on a light panel. */
+  color: var(--error-ink);
   font-weight: 500;
 }
 
@@ -7092,7 +7110,7 @@ button.game-card-store-chip.owned.active:hover {
 }
 
 .codec-result-status.none {
-  color: var(--error);
+  color: var(--error-ink);
   background: var(--error-bg);
 }
 
@@ -14075,7 +14093,7 @@ body {
 .collection-dialog-error {
   font-size: 0.74rem;
   font-weight: 600;
-  color: var(--error);
+  color: var(--error-ink);
 }
 
 .collection-dialog-actions {
