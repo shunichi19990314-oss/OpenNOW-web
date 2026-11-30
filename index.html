@@ -2,7 +2,23 @@
 <html lang="ja">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!--
+      viewport-fit=cover: on an iPad the page must be allowed to paint into the
+      safe areas, otherwise the fixed rail sits under the rounded corners and
+      the home indicator overlaps the bottom of dialogs.
+      maximum-scale is deliberately NOT set: blocking pinch zoom is an
+      accessibility regression, and the 16px field rule in styles.css already
+      prevents the focus zoom that actually breaks the layout.
+    -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- format-detection: game and store titles are not phone numbers, and iOS
+         otherwise turns a long digit run in a title into a tel: link. The "web
+         app" tags keep a home-screen launch full-bleed instead of opening a
+         browser tab with its own chrome stacked on top of the app header. -->
+    <meta name="format-detection" content="telephone=no" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <meta name="theme-color" content="#080a0d" />
     <meta name="description" content="GeForce NOW のライブラリをブラウザで遊べる OpenNOW。" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
