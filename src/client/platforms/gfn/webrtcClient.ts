@@ -60,7 +60,6 @@ import {
   rewriteSdpIceCandidateEndpoints,
 } from "./sdp";
 import { MicrophoneManager, type MicState, type MicStateChange } from "./microphoneManager";
-import { resolvePointerClass, shouldAttemptPointerLock } from "../../lib/touchDevices";
 import type {
   StreamDiagnostics,
   StreamTimeWarning,
@@ -201,6 +200,12 @@ interface ClientOptions {
    * stops — see `GfnCursorOverlayController.setPointerHidden`.
    */
   hideStreamPointer?: boolean;
+  /**
+   * Whether auto pointer lock (and the fullscreen it may request) is appropriate.
+   * Driven by the interaction mode: `false` for `tablet`, where a finger has no
+   * relative motion to capture and the browser refuses the request anyway.
+   */
+  pointerLockEnabled?: boolean;
   /** Adapt the bitrate ceiling at runtime from measured RTT and packet loss (default true). */
   adaptiveBitrate?: boolean;
   /** Mouse sensitivity multiplier (1.0 = default) */
@@ -3132,8 +3137,8 @@ export class GfnWebRtcClient {
     // not a degradation: touch input arrives as absolute coordinates from the
     // on-screen overlay. Checked here rather than at the two call sites so a
     // future caller cannot reintroduce the noise.
-    if (!shouldAttemptPointerLock(this.resolvePointerClassForTouch())) {
-      this.log("Pointer lock skipped: touch-first device (no relative pointer)");
+    if (!this.shouldAttemptPointerLockForMode()) {
+      this.log("Pointer lock skipped: interaction mode does not use a mouse pointer");
       return;
     }
     if (this.autoPointerLockInProgress) return;
@@ -3166,22 +3171,14 @@ export class GfnWebRtcClient {
   }
 
   /**
-   * Reads the pointer class lazily and defensively: `matchMedia` is missing in
-   * the Node test environment and in a few embedded webviews.
+   * Pointer lock is a mouse affordance, so it follows the interaction mode
+   * rather than the pointer query: "desktop" and "hybrid" keep it (both have a
+   * mouse), "tablet" does not. The options are read lazily and defensively
+   * because `matchMedia` is missing in the Node test environment and in a few
+   * embedded webviews.
    */
-  private resolvePointerClassForTouch(): "coarse" | "fine" {
-    try {
-      if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-        return "fine";
-      }
-      return resolvePointerClass({
-        coarseMatches: window.matchMedia("(pointer: coarse)").matches,
-        maxTouchPoints: typeof navigator !== "undefined" ? navigator.maxTouchPoints : 0,
-        hoverNoneMatches: window.matchMedia("(hover: none)").matches,
-      });
-    } catch {
-      return "fine";
-    }
+  private shouldAttemptPointerLockForMode(): boolean {
+    return this.options.pointerLockEnabled !== false;
   }
 
   private shouldSendSyntheticEscapeOnPointerLockLoss(): boolean {

@@ -932,8 +932,18 @@
       "steamControllerCompatibilityModeHint": "macOS のみ。Steam コントローラー向けに Chromium の旧 HID ゲームパッド経路を復元しますが、Xbox コントローラーの互換性が低下する場合があります。アプリ再起動後に適用されます。",
       "nativeCursorOverlay": "ネイティブカーソルオーバーレイ",
       "nativeCursorOverlayHint": "WebRTC のみ。NVIDIA の cursor_channel を使ってローカルにカーソルをオーバーレイ表示します。オフにするとカーソル描画はサーバー側のストリームに任されます。",
-      "tabletMode": "タブレットモード",
-      "tabletModeHint": "タッチ操作向けのまとめ設定です。画面上のタッチゲームパッドを表示し、ゲーム内に重なって表示されるマウスポインターを消します。タッチ端末では既定でオンになり、切り替えるとすぐに反映されます。",
+      "interactionMode": "操作モード",
+      "interactionModeDetected": "検出: {mode}",
+      "interactionModeValue": {
+        "desktop": "パソコン",
+        "hybrid": "タブレットパソコン",
+        "tablet": "タブレット"
+      },
+      "interactionModeHint": {
+        "desktop": "マウスとキーボードで操作します。カタログのボタンはカーソルを重ねたときに表示され、ポインタロックとホバーが使われます。",
+        "hybrid": "キーボードとタッチの両方で操作します。44pxのタッチ領域と、常に表示されるカタログのボタンを追加しつつ、マウスカーソルとポインタロックもそのまま使えます。",
+        "tablet": "タッチだけで操作します。カタログのボタンは常に表示され、画面のタッチパッドでゲームパッドを表示し、ゲーム内のマウスポインターは消えます。ポインタロックは使いません。"
+      },
       "touchGamepad": "タッチゲームパッド オーバーレイ",
       "touchGamepadHint": "タッチ端末でのストリーミング中に、画面上のスティックとボタンを表示します。入力は仮想コントローラーとしてゲームに送信されます。",
       "conflictsWithSidebarToggle": "設定サイドバーの切り替えと競合しています。",

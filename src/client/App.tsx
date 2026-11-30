@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, JSX } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, m } from "motion/react";
@@ -79,9 +79,10 @@ import { clampBitrateForConnection, readNavigatorConnection } from "./lib/connec
 import { ensureNotificationPermission, notifyQueueFailed, notifyStreamReady } from "./lib/queueNotifier";
 import { DEVICE_STREAM_DEFAULTS, WEB_DEFAULT_SETTINGS, fitResolutionToDisplay, getAutomaticMaxBitrateMbps } from "./webDefaults";
 import {
-  detectPointerClass,
+  detectInteractionModeFromEnvironment,
   detectTouchScreenFromEnvironment,
-  resolveTabletMode,
+  resolveInteractionCapabilities,
+  resolveInteractionMode,
 } from "./lib/touchDevices";
 import {
   createSyntheticDirectLaunchGame,
@@ -320,7 +321,9 @@ export function App(): JSX.Element {
     queueNotifications: true,
     adaptiveBitrate: true,
     touchGamepadEnabled: false,
-    tabletModeEnabled: false,
+    // Resolved against the device on first load (`readSettings`); `desktop` is
+    // the default for everything that cannot report a touchscreen.
+    interactionMode: "desktop",
     autoCheckForUpdates: true,
     updateChannel: "stable",
     lastSeenReleaseHighlightsVersion: "",
@@ -498,15 +501,31 @@ export function App(): JSX.Element {
   // primary pointer is a finger": a touch-screen laptop is `pointer: fine`, and
   // gating on the stricter test made the overlay unreachable there even though
   // the user could turn it on. Turning it on is still the user's choice (or
-  // tablet mode's), so a desk-bound mouse session never sees it.
+  // the interaction mode's), so a desk-bound mouse session never sees it.
   const [touchGamepadAvailable] = useState<boolean>(() => detectTouchScreenFromEnvironment());
-  // Tablet mode: the on-screen gamepad and the pointer suppression are driven by
-  // one resolved state, so the settings switch and the touch-device default
-  // cannot disagree with each other.
-  const tabletMode = useMemo(
-    () => resolveTabletMode(detectPointerClass(), settings.tabletModeEnabled),
-    [settings.tabletModeEnabled],
+  // The interaction mode is resolved once and everything else reads from it:
+  // the catalog's action buttons, the touch-sized targets, the on-screen
+  // gamepad, the stream pointer and pointer lock. Splitting these across
+  // separate switches is what produced the earlier half-configured states.
+  const interactionMode = useMemo(
+    () => resolveInteractionMode(settings.interactionMode, detectInteractionModeFromEnvironment()),
+    [settings.interactionMode],
   );
+  const interaction = useMemo(
+    () => resolveInteractionCapabilities(interactionMode),
+    [interactionMode],
+  );
+
+  // Painted on <html> so the stylesheet can key on it. The capability flags
+  // above are what JS branches on; this only carries them into CSS, where the
+  // catalog buttons and the touch-sized targets live.
+  //
+  // `useLayoutEffect` rather than `useEffect`: the attribute decides whether the
+  // catalog buttons are visible, and running after the browser paints would show
+  // one frame of hover-only cards for a mode that means them to be permanent.
+  useLayoutEffect(() => {
+    document.documentElement.dataset.interactionMode = interactionMode;
+  }, [interactionMode]);
 
   const handleVirtualGamepadFrame = useCallback((frame: VirtualGamepadFrame) => {
     clientRef.current?.sendVirtualGamepadFrame(frame);
@@ -1850,20 +1869,22 @@ export function App(): JSX.Element {
         // ignore
       }
     }
-    if (key === "tabletModeEnabled") {
-      // The pointer can be hidden mid-session: Settings is reachable from the
-      // in-stream sidebar, and waiting for the next launch to honour it was the
-      // whole complaint. The resolved value, not the raw setting, is what the
-      // stream cares about.
-      const hidePointer = resolveTabletMode(detectPointerClass(), value as boolean).hidePointer;
+    if (key === "interactionMode") {
+      // Applied mid-session: the settings page is reachable from the in-stream
+      // sidebar, and waiting for the next launch to honour a mode change was the
+      // whole complaint. Running the resolved capabilities (not the raw value)
+      // keeps this in step with what the UI is showing.
+      const next = resolveInteractionCapabilities(
+        resolveInteractionMode(value, detectInteractionModeFromEnvironment()),
+      );
       try {
         // Order matters: the overlay has to exist before it can be hidden, and
         // `setNativeCursorOverlayEnabled(false)` disposes it.
-        if (hidePointer) {
+        if (next.hidePointer) {
           clientRef.current?.setNativeCursorOverlayEnabled(true);
         }
-        clientRef.current?.setHideStreamPointer(hidePointer);
-        if (!hidePointer) {
+        clientRef.current?.setHideStreamPointer(next.hidePointer);
+        if (!next.hidePointer) {
           // Leaving tablet mode restores the user's own overlay preference, so
           // this reads the current setting rather than assuming `true`.
           clientRef.current?.setNativeCursorOverlayEnabled(settings.nativeCursorOverlay);
@@ -2433,8 +2454,9 @@ export function App(): JSX.Element {
         // a client-drawn pointer can be suppressed. With the overlay disabled the
         // server bakes the pointer into the video frame, where no CSS or canvas
         // rule can remove it — tablet mode would appear not to work.
-        nativeCursorOverlay: settings.nativeCursorOverlay || tabletMode.hidePointer,
-        hideStreamPointer: tabletMode.hidePointer,
+        nativeCursorOverlay: settings.nativeCursorOverlay || interaction.hidePointer,
+        hideStreamPointer: interaction.hidePointer,
+        pointerLockEnabled: interaction.pointerLock,
         adaptiveBitrate: settings.adaptiveBitrate,
         mouseSensitivity: settings.mouseSensitivity,
         mouseAcceleration: settings.mouseAcceleration,
@@ -4411,7 +4433,7 @@ export function App(): JSX.Element {
             videoRef={videoRef}
             audioRef={audioRef}
             touchGamepadEnabled={
-              touchGamepadAvailable && (tabletMode.gamepad || settings.touchGamepadEnabled)
+              touchGamepadAvailable && (interaction.gamepad || settings.touchGamepadEnabled)
             }
             onVirtualGamepadFrame={handleVirtualGamepadFrame}
             onVirtualGamepadRelease={handleVirtualGamepadRelease}

@@ -4,6 +4,8 @@ import type { Settings } from "@shared/gfn";
 import { keyboardLayoutOptions } from "@shared/gfn";
 import { formatShortcutForDisplay, normalizeShortcut, shortcutFromKeyboardEvent } from "../../../shortcuts";
 import { useTranslation } from "../../../i18n";
+import { SelectDropdown } from "../../ui/SelectDropdown";
+import { detectInteractionModeFromEnvironment } from "../../../lib/touchDevices";
 import {
   getShortcutConflictMessage,
   isMac,
@@ -38,6 +40,10 @@ export function SettingsInputSection({ settings, showAll, handleChange }: Settin
   const [screenshotError, setScreenshotError] = useState<string | null>(null);
   const [recordingError, setRecordingError] = useState<string | null>(null);
   const [keyboardLayoutDropdownOpen, setKeyboardLayoutDropdownOpen] = useState(false);
+  // Shown beside the selector so the user can see what the device reports and
+  // tell whether they are overriding it. Read once: a pointer class does not
+  // change mid-session.
+  const [detectedInteractionMode] = useState(detectInteractionModeFromEnvironment);
   const keyboardLayoutDropdownRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => { setToggleStatsInput(settings.shortcutToggleStats); }, [settings.shortcutToggleStats]);
@@ -316,22 +322,30 @@ export function SettingsInputSection({ settings, showAll, handleChange }: Settin
         </div>
 
         <div className="settings-row settings-row--column">
-          <div className="settings-row-top settings-row-top--compact">
+          <div className="settings-row-top">
             <label className="settings-label settings-label--wrap">
               <span className="settings-label-title">
-                {t("settings.input.tabletMode")}
+                {t("settings.input.interactionMode")}
+                <span className="settings-inline-badge">{t("settings.input.interactionModeDetected", {
+                  mode: t(`settings.input.interactionModeValue.${detectedInteractionMode}`),
+                })}</span>
               </span>
             </label>
-            <label className="settings-toggle">
-              <input
-                type="checkbox"
-                checked={settings.tabletModeEnabled}
-                onChange={(e) => handleChange("tabletModeEnabled", e.target.checked)}
-              />
-              <span className="settings-toggle-track" />
-            </label>
+            <SelectDropdown
+              id="interactionMode"
+              value={settings.interactionMode}
+              options={[
+                { value: "desktop", label: t("settings.input.interactionModeValue.desktop") },
+                { value: "hybrid", label: t("settings.input.interactionModeValue.hybrid") },
+                { value: "tablet", label: t("settings.input.interactionModeValue.tablet") },
+              ]}
+              onChange={(value) => handleChange("interactionMode", value as Settings["interactionMode"])}
+              ariaLabel={t("settings.input.interactionMode")}
+            />
           </div>
-          <span className="settings-subtle-hint">{t("settings.input.tabletModeHint")}</span>
+          <span className="settings-subtle-hint">
+            {t(`settings.input.interactionModeHint.${settings.interactionMode}`)}
+          </span>
         </div>
 
         <div className="settings-row settings-row--column">

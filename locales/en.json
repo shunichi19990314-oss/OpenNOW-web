@@ -1023,8 +1023,18 @@
       "recording": "Recording",
       "toggleStreamSidebar": "Toggle stream sidebar",
       "shortcutHint": "Click a field and press the keys to bind, or paste a shortcut ({{examples}}). Escape cancels focus. Full screen: {{fullscreen}}. Stop: {{stop}}. Mic: {{mic}}. Screenshot: {{screenshot}}. Recording: {{recording}}.",
-      "tabletMode": "Tablet mode",
-      "tabletModeHint": "A shortcut for touch play: show the on-screen touch gamepad and hide the mouse pointer the stream draws over the game. On by default on touch devices, and applied immediately when toggled.",
+      "interactionMode": "Interaction mode",
+      "interactionModeDetected": "Detected: {mode}",
+      "interactionModeValue": {
+        "desktop": "PC",
+        "hybrid": "Tablet PC",
+        "tablet": "Tablet"
+      },
+      "interactionModeHint": {
+        "desktop": "Mouse and keyboard. The catalog buttons appear on hover, and pointer lock and hover affordances are used.",
+        "hybrid": "Keyboard and touch together: 44px touch targets and always-visible catalog buttons, while the mouse cursor, hover and pointer lock keep working.",
+        "tablet": "Touch only. The catalog buttons are always visible, the on-screen gamepad is used, and the in-game mouse pointer is hidden. Pointer lock is not used."
+      },
       "touchGamepad": "Touch gamepad overlay",
       "touchGamepadHint": "Show on-screen sticks and buttons while streaming on touch devices. Input is sent to the game as a virtual controller.",
       "conflictsWithSidebarToggle": "Shortcut conflicts with the settings sidebar toggle.",

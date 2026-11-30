@@ -1,3 +1,5 @@
+import { isInteractionMode, type InteractionMode } from "@shared/gfn";
+
 /**
  * Touch / tablet capability helpers.
  *
@@ -210,10 +212,8 @@ export const STREAM_VIEWPORT_HEIGHT = "100dvh";
 /**
  * How to read the touch gamepad's default before the user has chosen.
  *
- * The overlay is gated on a coarse pointer at render time, so enabling it by
- * default costs a desktop nothing. A stored preference always wins, including
- * an explicit `false` — a tablet user who turned the gamepad off must not find
- * it back on after a reload.
+ * Kept for the settings row that can still toggle the gamepad on its own. The
+ * interaction mode is the umbrella; this only decides its initial value.
  */
 export function resolveTouchGamepadDefault(
   pointerClass: PointerClass,
@@ -224,55 +224,131 @@ export function resolveTouchGamepadDefault(
 }
 
 /**
- * What tablet mode actually turns on.
+ * What each interaction mode actually turns on.
  *
- * The switch is a shortcut, not a new subsystem: both of these already exist
- * and can still be set by hand. The point is that a tablet should not have to
- * find two separate rows before it can play, and that a desktop never gets
- * either of them forced on it.
- *
- * Deliberately NOT included: a finger trackpad that moves the in-game pointer.
- * The client has no path that injects synthetic relative mouse movement, and
- * adding one would mean fighting the input queue and pointer-lock handling for
- * a feature nobody has asked for. Pointer control on a tablet comes from the
- * on-screen gamepad, which the server receives as a virtual controller.
+ * These are not new subsystems: every flag already existed and can still be
+ * reached by hand. The mode is the umbrella that decides which of them are
+ * appropriate, so a machine is not left half-configured (touch targets but no
+ * way to move the pointer, or a hidden cursor with no touch input behind it).
  */
-export interface TabletModeState {
+export interface InteractionCapabilities {
+  /**
+   * The catalog's per-card buttons (play, favourite, details) are always
+   * visible instead of appearing on `:hover`.
+   *
+   * This is the reported one: a finger cannot hover, so on a tablet the buttons
+   * were unreachable until a second tap. `desktop` keeps the hover reveal.
+   */
+  catalogActionsAlwaysVisible: boolean;
+  /** Touch-sized targets on top of the desktop layout (44px controls, 16px fields). */
+  touchSizedTargets: boolean;
   /** On-screen sticks and buttons. */
   gamepad: boolean;
   /**
    * Hide the mouse pointer drawn over the stream: both the CSS cursor on the
-   * video and the `cursor_channel` overlay canvas. A touch player is driving
-   * the game with the gamepad, so the extra pointer is only a stuck artefact.
+   * video and the `cursor_channel` overlay canvas.
    */
   hidePointer: boolean;
+  /** Auto pointer lock and auto fullscreen. Meaningless without a mouse. */
+  pointerLock: boolean;
 }
 
 /**
- * Resolves the effective tablet mode.
+ * The mode a machine starts in, before the user picks one.
  *
- * `settings.tabletModeEnabled` is the user's choice. When they have made one it
- * always wins, in both directions: a tablet user who turned tablet mode off
- * gets a normal mouse-driven stream back, which is useful with an external
- * mouse. When they have not, a touch-first device gets it by default (same rule
- * as `resolveTouchGamepadDefault`), because the alternative is shipping a
- * catalog you can open but not play.
+ * Detection is the same split used for the CSS: `pointer: coarse` means the only
+ * pointer is a finger (tablet), `any-pointer: coarse` with a fine primary pointer
+ * means a touchscreen *plus* a keyboard and mouse (hybrid), and neither means a
+ * plain desktop.
  */
-export function resolveTabletMode(
-  pointerClass: PointerClass,
-  setting: boolean | undefined,
-): TabletModeState {
-  if (typeof setting === "boolean") {
-    return { gamepad: setting, hidePointer: setting };
-  }
-  const active = pointerClass === "coarse";
-  return { gamepad: active, hidePointer: active };
+export function detectInteractionMode(
+  options: { primaryCoarse?: boolean; hasTouchScreen?: boolean } = {},
+): InteractionMode {
+  if (options.primaryCoarse === true) return "tablet";
+  if (options.hasTouchScreen === true) return "hybrid";
+  return "desktop";
 }
 
-/** Convenience predicate for the same rule, for callers that only branch. */
-export function isTabletModeActive(
-  pointerClass: PointerClass,
-  setting: boolean | undefined,
-): boolean {
-  return resolveTabletMode(pointerClass, setting).gamepad;
+/**
+ * Reads the live mode, tolerating environments without `matchMedia`.
+ */
+export function detectInteractionModeFromEnvironment(): InteractionMode {
+  try {
+    if (typeof window === "undefined") return "desktop";
+    const hasMatchMedia = typeof window.matchMedia === "function";
+    return detectInteractionMode({
+      primaryCoarse: hasMatchMedia
+        ? window.matchMedia("(pointer: coarse)").matches
+        : undefined,
+      hasTouchScreen: detectTouchScreenFromEnvironment(),
+    });
+  } catch {
+    return "desktop";
+  }
+}
+
+/**
+ * Resolves what the effective mode should do.
+ *
+ * A stored choice always wins in every direction: someone with a tablet and a
+ * paired mouse can pick `desktop`, and someone who wants the buttons on a plain
+ * laptop can pick `tablet`. When there is no valid stored value the device
+ * default applies, which is why this takes the detected mode rather than reading
+ * the environment itself.
+ */
+export function resolveInteractionCapabilities(mode: InteractionMode): InteractionCapabilities {
+  switch (mode) {
+    case "tablet":
+      return {
+        catalogActionsAlwaysVisible: true,
+        touchSizedTargets: true,
+        gamepad: true,
+        hidePointer: true,
+        pointerLock: false,
+      };
+    case "hybrid":
+      // Everything touch brings, minus the things that would take the mouse
+      // away: the pointer stays, and pointer lock still works.
+      return {
+        catalogActionsAlwaysVisible: true,
+        touchSizedTargets: true,
+        gamepad: false,
+        hidePointer: false,
+        pointerLock: true,
+      };
+    case "desktop":
+    default:
+      return {
+        catalogActionsAlwaysVisible: false,
+        touchSizedTargets: false,
+        gamepad: false,
+        hidePointer: false,
+        pointerLock: true,
+      };
+  }
+}
+
+/**
+ * The mode the app should actually run in.
+ *
+ * `stored` is what the user picked (or migrated from the old boolean); anything
+ * unrecognised falls back to detection rather than to `desktop`, so a tablet is
+ * never stuck looking like a desktop because of a stale value.
+ */
+export function resolveInteractionMode(
+  stored: unknown,
+  detected: InteractionMode,
+): InteractionMode {
+  return isInteractionMode(stored) ? stored : detected;
+}
+
+/**
+ * Migrates the previous `tabletModeEnabled` boolean.
+ *
+ * The switch meant "touch play with the pointer hidden", which is exactly
+ * `tablet`. `false` carries no information about intent (it was also the
+ * desktop default), so it maps to `undefined` and the device default applies.
+ */
+export function migrateTabletModeSetting(tabletModeEnabled: boolean | undefined): InteractionMode | undefined {
+  return tabletModeEnabled === true ? "tablet" : undefined;
 }

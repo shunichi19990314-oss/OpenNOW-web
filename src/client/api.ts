@@ -20,7 +20,13 @@ import {
 import { unsupportedNativeCloudGsyncCapabilities } from "@shared/cloudGsync";
 import type { BrowserSession, QrChallenge, QrPollResult } from "./types";
 import { WEB_DEFAULT_SETTINGS } from "./webDefaults";
-import { detectPointerClass, resolveTabletMode, resolveTouchGamepadDefault } from "./lib/touchDevices";
+import {
+  detectInteractionModeFromEnvironment,
+  detectPointerClass,
+  migrateTabletModeSetting,
+  resolveInteractionMode,
+  resolveTouchGamepadDefault,
+} from "./lib/touchDevices";
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
@@ -79,7 +85,12 @@ function toAuthSession(session: BrowserSession): AuthSession {
 function readSettings(): Settings {
   try {
     const raw = localStorage.getItem("opennow.web.settings");
-    const stored = raw ? JSON.parse(raw) as Partial<Settings> : {};
+    // `tabletModeEnabled` was removed from `Settings` in favour of
+    // `interactionMode`, but existing installs still have it stored. It is read
+    // here as a legacy field so an existing choice survives the upgrade.
+    const stored = raw
+      ? JSON.parse(raw) as Partial<Settings> & { tabletModeEnabled?: boolean }
+      : {};
     return {
       ...WEB_DEFAULT_SETTINGS,
       ...stored,
@@ -90,12 +101,14 @@ function readSettings(): Settings {
         detectPointerClass(),
         stored.touchGamepadEnabled,
       ),
-      // Same rule for the umbrella switch: a tablet gets tablet mode once,
-      // without having to find it, and an explicit choice is never overridden.
-      tabletModeEnabled: resolveTabletMode(
-        detectPointerClass(),
-        stored.tabletModeEnabled,
-      ).gamepad,
+      // The interaction mode is the umbrella setting. A stored value wins; the
+      // previous `tabletModeEnabled` boolean is migrated (true meant tablet mode,
+      // which is exactly the `tablet` preset); otherwise the device decides, so
+      // a tablet is never stuck looking like a desktop.
+      interactionMode: resolveInteractionMode(
+        stored.interactionMode ?? migrateTabletModeSetting(stored.tabletModeEnabled),
+        detectInteractionModeFromEnvironment(),
+      ),
       streamClientMode: "web",
       transportMode: "webrtc",
       showNativeStreamerStats: false,
@@ -488,7 +501,8 @@ const bridge: OpenNowApi = {
     const settings = {
       ...WEB_DEFAULT_SETTINGS,
       touchGamepadEnabled: resolveTouchGamepadDefault(detectPointerClass(), undefined),
-      tabletModeEnabled: resolveTabletMode(detectPointerClass(), undefined).gamepad,
+      // Resetting must not strand a tablet in the mouse-only preset.
+      interactionMode: detectInteractionModeFromEnvironment(),
     };
     writeSettings(settings);
     return settings;

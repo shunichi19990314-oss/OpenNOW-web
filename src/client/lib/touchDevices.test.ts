@@ -8,9 +8,12 @@ import {
   detectTouchScreen,
   detectTouchScreenFromEnvironment,
   inputFontSizeForTouch,
-  isTabletModeActive,
+  detectInteractionMode,
+  detectInteractionModeFromEnvironment,
+  migrateTabletModeSetting,
+  resolveInteractionCapabilities,
+  resolveInteractionMode,
   resolvePointerClass,
-  resolveTabletMode,
   resolveTouchGamepadDefault,
   shouldAttemptPointerLock,
   shouldFitVisualViewport,
@@ -142,41 +145,94 @@ describe("visual viewport", () => {
   });
 });
 
-describe("tablet mode", () => {
-  it("turns on the gamepad and pointer suppression together", () => {
-    // Both are the same switch so they cannot drift apart: showing touch sticks
-    // while a mouse pointer stays stuck on the video is exactly the state the
-    // report was about.
-    expect(resolveTabletMode("fine", true)).toEqual({ gamepad: true, hidePointer: true });
+describe("interaction mode", () => {
+  it("maps desktop to today's presentation", () => {
+    // No behaviour change for a machine that has never seen a touchscreen.
+    expect(resolveInteractionCapabilities("desktop")).toEqual({
+      catalogActionsAlwaysVisible: false,
+      touchSizedTargets: false,
+      gamepad: false,
+      hidePointer: false,
+      pointerLock: true,
+    });
   });
 
-  it("turns both off again, including on a tablet", () => {
-    // A tablet with a paired mouse is a real configuration; an explicit `false`
-    // has to give the pointer back.
-    expect(resolveTabletMode("coarse", false)).toEqual({ gamepad: false, hidePointer: false });
+  it("shows the catalog buttons in tablet mode, with the gamepad and no pointer", () => {
+    const tablet = resolveInteractionCapabilities("tablet");
+    expect(tablet.catalogActionsAlwaysVisible).toBe(true);
+    expect(tablet.gamepad).toBe(true);
+    expect(tablet.hidePointer).toBe(true);
+    // Pointer lock has no meaning for a finger and both iPadOS and Android
+    // refuse it, so tablet mode must not ask.
+    expect(tablet.pointerLock).toBe(false);
   });
 
-  it("defaults on for a touch-first device that never chose", () => {
-    expect(resolveTabletMode("coarse", undefined)).toEqual({ gamepad: true, hidePointer: true });
+  it("adds the touch affordances to hybrid without taking the mouse away", () => {
+    // The middle case the old boolean could not express: touch-sized targets
+    // *and* the keyboard/mouse path that a laptop still uses.
+    const hybrid = resolveInteractionCapabilities("hybrid");
+    expect(hybrid.catalogActionsAlwaysVisible).toBe(true);
+    expect(hybrid.touchSizedTargets).toBe(true);
+    expect(hybrid.hidePointer).toBe(false);
+    expect(hybrid.pointerLock).toBe(true);
+    // A touch-screen laptop that has not asked for an on-screen gamepad should
+    // not get sticks over its keyboard play.
+    expect(hybrid.gamepad).toBe(false);
   });
 
-  it("defaults off for a desktop that never chose", () => {
-    // The desktop keeps its mouse pointer and its hover affordances.
-    expect(resolveTabletMode("fine", undefined)).toEqual({ gamepad: false, hidePointer: false });
-    expect(isTabletModeActive("fine", undefined)).toBe(false);
-  });
-
-  it("agrees with the standalone gamepad default", () => {
-    // Two resolvers on the same question must not disagree, or the settings row
-    // and the actual overlay would show different things.
-    for (const pointer of ["coarse", "fine"] as const) {
-      expect(resolveTabletMode(pointer, undefined).gamepad).toBe(
-        resolveTouchGamepadDefault(pointer, undefined),
-      );
-    }
+  it("keeps hybrid strictly between the other two", () => {
+    // Guards the shape of the table rather than individual fields: tablet may
+    // take things away from desktop, hybrid may not.
+    const desktop = resolveInteractionCapabilities("desktop");
+    const hybrid = resolveInteractionCapabilities("hybrid");
+    expect(hybrid.pointerLock).toBe(desktop.pointerLock);
+    expect(hybrid.hidePointer).toBe(false);
+    expect(resolveInteractionCapabilities("tablet").touchSizedTargets).toBe(true);
+    expect(hybrid.touchSizedTargets).toBe(true);
   });
 });
 
+describe("interaction mode detection", () => {
+  it("reads a finger-only pointer as a tablet", () => {
+    expect(detectInteractionMode({ primaryCoarse: true, hasTouchScreen: true })).toBe("tablet");
+  });
+
+  it("reads a touchscreen plus a mouse as a tablet PC", () => {
+    expect(detectInteractionMode({ primaryCoarse: false, hasTouchScreen: true })).toBe("hybrid");
+  });
+
+  it("reads no touchscreen as a PC", () => {
+    expect(detectInteractionMode({ primaryCoarse: false, hasTouchScreen: false })).toBe("desktop");
+    expect(detectInteractionMode()).toBe("desktop");
+    expect(detectInteractionModeFromEnvironment()).toBe("desktop");
+  });
+});
+
+describe("interaction mode persistence", () => {
+  it("honours a stored choice in every direction", () => {
+    // A tablet with a paired mouse can pick desktop; a laptop can force tablet.
+    expect(resolveInteractionMode("desktop", "tablet")).toBe("desktop");
+    expect(resolveInteractionMode("tablet", "desktop")).toBe("tablet");
+    expect(resolveInteractionMode("hybrid", "desktop")).toBe("hybrid");
+  });
+
+  it("falls back to the device when nothing valid is stored", () => {
+    // Never `desktop` by accident: a tablet must not be stranded in the
+    // mouse-only preset because of a stale or corrupt value.
+    expect(resolveInteractionMode(undefined, "tablet")).toBe("tablet");
+    expect(resolveInteractionMode("", "hybrid")).toBe("hybrid");
+    expect(resolveInteractionMode("nonsense", "tablet")).toBe("tablet");
+  });
+
+  it("migrates the old tablet-mode boolean", () => {
+    // `true` meant "touch play with the pointer hidden", which is the tablet
+    // preset. `false` carried no intent (it was also the desktop default), so it
+    // defers to the device instead of pinning the machine to desktop.
+    expect(migrateTabletModeSetting(true)).toBe("tablet");
+    expect(migrateTabletModeSetting(false)).toBeUndefined();
+    expect(migrateTabletModeSetting(undefined)).toBeUndefined();
+  });
+});
 
 describe("touch-screen laptop", () => {
   /**
@@ -216,15 +272,15 @@ describe("touch-screen laptop", () => {
     expect(detectTouchScreenFromEnvironment()).toBe(false);
   });
 
-  it("keeps tablet mode off until the user asks for it", () => {
+  it("starts such a machine in the hybrid mode, not as a tablet", () => {
     // The important consequence: a touch-screen laptop is not silently turned
-    // into a tablet. It keeps its mouse pointer and its hover affordances; the
-    // touch affordances are additive via CSS, and tablet mode is opt-in.
-    const pointerClass = resolvePointerClass(HYBRID);
-    expect(resolveTabletMode(pointerClass, undefined)).toEqual({
-      gamepad: false,
-      hidePointer: false,
-    });
-    expect(resolveTabletMode(pointerClass, true)).toEqual({ gamepad: true, hidePointer: true });
+    // into a tablet. It keeps its mouse pointer, its hover affordances and
+    // pointer lock, and only gains the touch-sized targets.
+    const mode = detectInteractionMode({ primaryCoarse: false, hasTouchScreen: true });
+    expect(mode).toBe("hybrid");
+    const capabilities = resolveInteractionCapabilities(mode);
+    expect(capabilities.hidePointer).toBe(false);
+    expect(capabilities.pointerLock).toBe(true);
+    expect(capabilities.catalogActionsAlwaysVisible).toBe(true);
   });
 });
