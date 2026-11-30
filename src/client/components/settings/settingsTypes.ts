@@ -193,6 +193,9 @@ export const SETTINGS_SCOPE_SEARCH_TERMS: Record<SettingsSearchScopeId, readonly
   game: ["game", "language", "keyboard layout", "store", "launch", "graphics settings", "in-game settings", "persistence", "hide unplayable", "not owned", "membership tier"],
   audio: ["audio", "microphone", "mic", "push to talk", "voice activity"],
   input: [
+    "tablet mode",
+    "tablet",
+    "touch mode",
     "touch gamepad",
     "virtual controller",
     "touchscreen",

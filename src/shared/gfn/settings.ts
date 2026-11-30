@@ -164,6 +164,17 @@ export interface Settings {
   adaptiveBitrate: boolean;
   /** Show an on-screen touch gamepad overlay while streaming on touch devices. */
   touchGamepadEnabled: boolean;
+  /**
+   * Tablet mode: drive the stream by touch alone.
+   *
+   * Bundles the three things a tablet needs and a desktop does not want forced
+   * on it: the on-screen gamepad, a finger trackpad that moves the in-game
+   * pointer, and suppression of the mouse pointer the stream would otherwise
+   * draw over the video. Read through `resolveTabletMode`, which also implies it
+   * on a touch-first device that has never made a choice — a tablet should not
+   * have to find this switch before it can play.
+   */
+  tabletModeEnabled: boolean;
   /** Automatically check GitHub Releases for app updates in the background */
   autoCheckForUpdates: boolean;
   /** Release channel used for application updates */

@@ -6,7 +6,9 @@ import {
   allowsPointerLock,
   detectPointerClass,
   inputFontSizeForTouch,
+  isTabletModeActive,
   resolvePointerClass,
+  resolveTabletMode,
   resolveTouchGamepadDefault,
   shouldAttemptPointerLock,
   shouldFitVisualViewport,
@@ -135,5 +137,40 @@ describe("visual viewport", () => {
 
   it("degrades safely where the API is missing", () => {
     expect(shouldFitVisualViewport(true, false)).toBe(false);
+  });
+});
+
+describe("tablet mode", () => {
+  it("turns on the gamepad and pointer suppression together", () => {
+    // Both are the same switch so they cannot drift apart: showing touch sticks
+    // while a mouse pointer stays stuck on the video is exactly the state the
+    // report was about.
+    expect(resolveTabletMode("fine", true)).toEqual({ gamepad: true, hidePointer: true });
+  });
+
+  it("turns both off again, including on a tablet", () => {
+    // A tablet with a paired mouse is a real configuration; an explicit `false`
+    // has to give the pointer back.
+    expect(resolveTabletMode("coarse", false)).toEqual({ gamepad: false, hidePointer: false });
+  });
+
+  it("defaults on for a touch-first device that never chose", () => {
+    expect(resolveTabletMode("coarse", undefined)).toEqual({ gamepad: true, hidePointer: true });
+  });
+
+  it("defaults off for a desktop that never chose", () => {
+    // The desktop keeps its mouse pointer and its hover affordances.
+    expect(resolveTabletMode("fine", undefined)).toEqual({ gamepad: false, hidePointer: false });
+    expect(isTabletModeActive("fine", undefined)).toBe(false);
+  });
+
+  it("agrees with the standalone gamepad default", () => {
+    // Two resolvers on the same question must not disagree, or the settings row
+    // and the actual overlay would show different things.
+    for (const pointer of ["coarse", "fine"] as const) {
+      expect(resolveTabletMode(pointer, undefined).gamepad).toBe(
+        resolveTouchGamepadDefault(pointer, undefined),
+      );
+    }
   });
 });
