@@ -6,9 +6,12 @@
       viewport-fit=cover: on an iPad the page must be allowed to paint into the
       safe areas, otherwise the fixed rail sits under the rounded corners and
       the home indicator overlaps the bottom of dialogs.
+
       maximum-scale is deliberately NOT set: blocking pinch zoom is an
       accessibility regression, and the 16px field rule in styles.css already
-      prevents the focus zoom that actually breaks the layout.
+      prevents the focus zoom that actually breaks the layout. That rule matches
+      `(any-pointer: coarse)` as well as `(pointer: coarse)`, so it also covers a
+      touch-screen laptop — whose primary pointer is a mouse.
     -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <!-- format-detection: game and store titles are not phone numbers, and iOS
