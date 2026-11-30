@@ -34,7 +34,7 @@ export interface CommandPaletteContext {
   canStream: boolean;
   /** True while a stream is actually running (stop/toggles make sense). */
   isStreaming: boolean;
-  pages: ReadonlyArray<"home" | "library" | "captures" | "friends" | "settings">;
+  pages: ReadonlyArray<"home" | "library" | "captures" | "friends" | "wifi" | "settings">;
   /**
    * Ids the signed-in account cannot launch (not owned, or above its membership
    * tier). They stay in the list — the palette is a launcher, and running the
@@ -66,6 +66,7 @@ const PAGE_ICON_KEYWORDS: Record<string, string[]> = {
   library: ["library", "collection", "owned", "ライブラリ"],
   captures: ["captures", "media", "screenshots", "recordings", "キャプチャ"],
   friends: ["friends", "social", "presence", "coop", "フレンド", "協力プレイ"],
+  wifi: ["wifi", "network", "latency", "bufferbloat", "jitter", "回線", "ネットワーク", "遅延"],
   settings: ["settings", "preferences", "options", "設定"],
 };
 

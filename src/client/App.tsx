@@ -154,6 +154,7 @@ import { AppRail } from "./components/AppRail";
 import { ShortcutsOverlay, type ShortcutRow } from "./components/ShortcutsOverlay";
 import { MediaPage } from "./components/MediaPage";
 import { FriendsPage } from "./components/FriendsPage";
+import { WifiDiagnosticsPage } from "./components/WifiDiagnosticsPage";
 import type { SettingsSectionId } from "./components/settings/settingsTypes";
 import { CollectionDialog, type CollectionDialogMode } from "./components/CollectionDialog";
 import { GameDetailsModal } from "./components/GameDetailsModal";
@@ -206,7 +207,7 @@ const FREE_TIER_15_MIN_WARNING_SECONDS = 15 * 60;
 const FREE_TIER_FINAL_MINUTE_WARNING_SECONDS = 60;
 const STREAM_WARNING_VISIBILITY_MS = 15 * 1000;
 
-type AppPage = "home" | "library" | "captures" | "friends" | "settings";
+type AppPage = "home" | "library" | "captures" | "friends" | "wifi" | "settings";
 type ExitPromptState = { open: boolean; gameTitle: string };
 
 const isMac = navigator.platform.toLowerCase().includes("mac");
@@ -4145,7 +4146,7 @@ export function App(): JSX.Element {
   // Command palette: available on every catalog page, never inside a launch
   // overlay or the login screen (both render an early return above).
   const commandPalettePages = useMemo(
-    () => ["home", "library", "captures", "friends", "settings"] as const,
+    () => ["home", "library", "captures", "friends", "wifi", "settings"] as const,
     [],
   );
   /**
@@ -4618,6 +4619,8 @@ export function App(): JSX.Element {
               ? t("navigation.captures")
               : currentPage === "friends"
                 ? t("navigation.friends")
+              : currentPage === "wifi"
+                ? t("navigation.wifi")
               : currentPage === "settings"
                 ? t("navigation.settings")
                 : t("navigation.home")
@@ -4714,6 +4717,12 @@ export function App(): JSX.Element {
             {mainPage === "friends" && (
               <PageErrorBoundary label="friends">
                 <FriendsPage onOpenControllerSettings={() => handleOpenSettingsSection("input")} />
+              </PageErrorBoundary>
+            )}
+
+            {mainPage === "wifi" && (
+              <PageErrorBoundary label="wifi">
+                <WifiDiagnosticsPage onOpenStreamSettings={() => handleOpenSettingsSection("stream")} />
               </PageErrorBoundary>
             )}
 

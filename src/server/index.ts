@@ -142,7 +142,7 @@ process.on("uncaughtException", (error) => {
 });
 
 await cacheManager.initialize();
-server.listen(port, () => {
+server.listen(port, "0.0.0.0", () => {
   console.log(`OpenNOW Web is running at http://localhost:${port}`);
 });
 
