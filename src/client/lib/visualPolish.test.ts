@@ -85,7 +85,11 @@ describe("theme coverage", () => {
   it("uses theme tokens rather than hard-coded colours for the new glow", () => {
     const polish = css.slice(css.indexOf("VISUAL POLISH PASS"));
     expect(polish).toContain("var(--accent)");
-    expect(polish).toContain("var(--shadow-md)");
+    // The section has to compose its depth from the shadow token family, not
+    // from a literal. It does not have to name `--shadow-md` specifically: the
+    // rule that used it belonged to the removed continue-playing tiles, and a
+    // test pinned to one token name only guards that one declaration.
+    expect(polish).toMatch(/var\(--shadow-(sm|md|lg)\)/);
     // A literal green would survive a theme-pack change and clash with it.
     expect(polish).not.toMatch(/#58d98a/i);
   });

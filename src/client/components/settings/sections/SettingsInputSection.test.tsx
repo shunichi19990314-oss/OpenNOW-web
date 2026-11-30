@@ -71,6 +71,18 @@ describe("SettingsInputSection interaction mode", () => {
     expect(markup).not.toContain("{");
   });
 
+  it("says in tablet-PC mode that the game-start button is hover-only", () => {
+    // The hint is the only place a user can read what a mode does. It promised
+    // "always-visible catalog buttons" for tablet PC right up until the start
+    // button was asked to stop being permanent, so it has to name the split:
+    // favourite/details stay, the launch button appears on hover.
+    const hybrid = render({ interactionMode: "hybrid" });
+    expect(hybrid).toContain("お気に入り・詳細ボタンの常時表示");
+    expect(hybrid).toContain("ゲーム開始ボタンはカーソルを重ねたときに表示されます");
+    // Tablet genuinely keeps all of them on screen.
+    expect(render({ interactionMode: "tablet" })).toContain("ゲーム開始を含むカタログのボタンは常に表示");
+  });
+
   it("sizes the selector for its longest option label", () => {
     // "タブレットパソコン" is the longest of the three; the trigger carried no
     // width, so the closed label and the menu both elided to "パソ…".

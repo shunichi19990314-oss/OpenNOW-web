@@ -171,11 +171,6 @@
       "playNow": "Play Now",
       "variant": "{{variant}}",
       "storeCount": "{{count}} stores"
-    },
-    "continuePlaying": {
-      "railTitle": "Continuar jugando",
-      "neverPlayed": "Nunca jugado",
-      "sessionCount": "{{count}} sesiones"
     }
   },
   "library": {

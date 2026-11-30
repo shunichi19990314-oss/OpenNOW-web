@@ -6,16 +6,11 @@ import { isOwnedLibraryStatus } from "@shared/gfn";
 import type { CatalogFilterGroup, CatalogSortOption, GameInfo, GamePanelResult, GameVariant } from "@shared/gfn";
 import { getStoreDisplayName, getStoreIconComponent } from "./GameCard";
 import { genreLabel, playTypeLabel, type TranslateFn } from "../lib/gfnLabels";
-import { formatCatalogLastPlayed } from "../utils/lastPlayedFormat";
 import { GameCardListItem, useCatalogCardActionsRef } from "./GameCardListItem";
 import { isGameLockedForAccount, type GameAccess, type GameAccessMap } from "../lib/gameAccess";
 import { canAddFreeGameToLibrary, collectFreeGames } from "../lib/freeGames";
-import type { LaunchRouteStore } from "../lib/launchRoutes";
 import { GameDetailsModal } from "./GameDetailsModal";
 import { appendImageType, appendUnique, gameMatchesActiveSession } from "../lib/controllerCatalogUi";
-import { gameActivityTimestamp, summarizeRecentActivity } from "../lib/localPreferences";
-import type { PlaytimeData } from "../lib/gameCatalog";
-import { ContinuePlayingRail } from "./ContinuePlayingRail";
 import { useTranslation } from "../i18n";
 import { controllerButton, readControllerGamepadButtons } from "../utils/controllerGamepad";
 import { pageTransition, panelSpring } from "./MotionProvider";
@@ -49,10 +44,6 @@ export interface HomePageProps {
   searchQuery: string;
   onSearchChange: (query: string) => void;
   onPlayGame: (game: GameInfo) => void;
-  /** Resumes a game on the server it was last played on. */
-  onResumeRoute?: (game: GameInfo, streamingBaseUrl: string) => void;
-  /** Last known launch route per game (see `launchRoutes.ts`). */
-  launchRoutes?: LaunchRouteStore;
   favoriteGameIds: string[];
   onToggleFavorite: (game: GameInfo) => void;
   isLoading: boolean;
@@ -88,8 +79,6 @@ export interface HomePageProps {
   gameAccess?: GameAccessMap;
   /** Drop locked entries from the shelves entirely (settings › game). */
   hideLockedGames?: boolean;
-  /** Local playtime + activity data, used by the "Continue playing" rail. */
-  playtimeData?: PlaytimeData;
   /**
    * True while the featured/hero request is in flight. The hero needs its own
    * request, so without this the page showed no hero and then inserted one
@@ -307,8 +296,6 @@ export const HomePage = memo(function HomePage({
   searchQuery,
   onSearchChange,
   onPlayGame,
-  onResumeRoute,
-  launchRoutes = {},
   favoriteGameIds,
   onToggleFavorite,
   isLoading,
@@ -334,7 +321,6 @@ export const HomePage = memo(function HomePage({
   markOwnedInFlightByVariantId = {},
   onPreviousControllerPage,
   onNextControllerPage,
-  playtimeData = {},
   isHeroPending = false,
   showInlineSearch = true,
   gameAccess,
@@ -627,54 +613,22 @@ export const HomePage = memo(function HomePage({
     [catalogActionsRef, favoriteGameIds, gameAccess, games, selectedGameId, selectedVariantByGameId],
   );
 
-  // "Continue playing" hero: most recently played owned game, hidden while
-  // searching so results stay the focus.
+  // Featured hero carousel: de-duped featured games, shown only while browsing
+  // (no search/filter) so results stay the focus.
   //
-  // The local tracker is read as well as the catalog, so a game played in this
-  // browser fills the hero immediately — even before the server reports
-  // `lastPlayed` — and the hero cannot disagree with the rail below it.
-  const continueGame = useMemo(() => {
-    if (searchQuery.trim()) return null;
-    let best: GameInfo | null = null;
-    let bestTime = 0;
-    for (const game of games) {
-      const owned = game.isInLibrary === true
-        || (game.variants ?? []).some((variant) => isOwnedLibraryStatus(variant.libraryStatus));
-      if (!owned) continue;
-      const time = gameActivityTimestamp(game, playtimeData);
-      if (time > bestTime) {
-        bestTime = time;
-        best = game;
-      }
-    }
-    return best;
-  }, [games, playtimeData, searchQuery]);
-
-  // Full "Continue playing" rail: hero resurfaces only the single newest game,
-  // this lists the rest with playtime totals so resuming needs no search.
-  const recentActivity = useMemo(() => {
-    if (searchQuery.trim() || selectedFilterIds.length > 0) return [];
-    // The hero already presents the newest entry as a full-width slide.
-    const entries = summarizeRecentActivity(games, playtimeData);
-    return entries.filter((entry) => entry.game.id !== continueGame?.id);
-  }, [continueGame?.id, games, playtimeData, searchQuery, selectedFilterIds.length]);
-
-  // Featured hero carousel: the resume slot leads, then de-duped featured
-  // games. Only shown while browsing (no search/filter) so results stay the
-  // focus; falls back to the compact continue card when there is no hero.
+  // It used to lead with a "resume the game you played last" slide. That whole
+  // surface is gone on request: the home page no longer re-surfaces recent
+  // play, it only presents the store's featured titles.
   const heroSlides = useMemo(() => {
-    const slides: Array<{ game: GameInfo; isResume: boolean }> = [];
-    if (continueGame) {
-      slides.push({ game: continueGame, isResume: true });
-    }
+    const slides: GameInfo[] = [];
     for (const game of storeHeroGames) {
       if (slides.length >= 6) break;
-      if (slides.some((entry) => entry.game.id === game.id)) continue;
+      if (slides.some((entry) => entry.id === game.id)) continue;
       if (isLockedForShelves(game, gameAccess, hideLockedGames)) continue;
-      slides.push({ game, isResume: false });
+      slides.push(game);
     }
     return slides;
-  }, [continueGame, gameAccess, hideLockedGames, storeHeroGames]);
+  }, [gameAccess, hideLockedGames, storeHeroGames]);
 
   const browsingCatalog = searchQuery.trim().length === 0 && selectedFilterIds.length === 0;
   /**
@@ -943,36 +897,6 @@ export const HomePage = memo(function HomePage({
 
   return (
     <div className="home-page">
-      {continueGame && !showHero && (
-        <div className="home-continue-card">
-          {continueGame.imageUrl ? (
-            <img
-              className="home-continue-art"
-              src={continueGame.imageUrl}
-              alt=""
-              loading="lazy"
-              onError={(event) => {
-                event.currentTarget.style.display = "none";
-              }}
-            />
-          ) : null}
-          <div className="home-continue-info">
-            <span className="home-continue-kicker">{t("home.continuePlaying.kicker")}</span>
-            <span className="home-continue-title">{continueGame.title}</span>
-            <span className="home-continue-meta">
-              {formatCatalogLastPlayed(t, new Date(gameActivityTimestamp(continueGame, playtimeData)).toISOString())}
-            </span>
-          </div>
-          <button
-            type="button"
-            className="home-continue-play"
-            onClick={() => onPlayGame(continueGame)}
-          >
-            <Play size={16} />
-            {t("home.continuePlaying.play")}
-          </button>
-        </div>
-      )}
       <header className="home-toolbar">
         {showInlineSearch && (
         <div className="home-search">
@@ -1077,10 +1001,10 @@ export const HomePage = memo(function HomePage({
         {showHero && (() => {
           const slide = heroSlides[safeHeroIndex];
           if (!slide) return null;
-          const heroImage = getControllerStoreImageCandidates(slide.game, true)[0] ?? slide.game.imageUrl;
-          const heroLogo = getControllerStoreLogoUrl(slide.game);
-          const heroStore = getPrimaryStoreName(slide.game, t, selectedVariantByGameId[slide.game.id]);
-          const heroAccess = gameAccess?.get(slide.game.id);
+          const heroImage = getControllerStoreImageCandidates(slide, true)[0] ?? slide.imageUrl;
+          const heroLogo = getControllerStoreLogoUrl(slide);
+          const heroStore = getPrimaryStoreName(slide, t, selectedVariantByGameId[slide.id]);
+          const heroAccess = gameAccess?.get(slide.id);
           const heroLocked = heroAccess ? isGameLockedForAccount(heroAccess) : false;
           const heroLockLabel = heroAccess?.state === "tier-required"
             ? t("gameCard.tierRequired", { tier: heroAccess.tierLabel ?? t("gameCard.tierRequiredFallback") })
@@ -1095,7 +1019,7 @@ export const HomePage = memo(function HomePage({
             >
               <AnimatePresence initial={false}>
                 <m.div
-                  key={slide.game.id}
+                  key={slide.id}
                   className="home-hero-slide"
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
@@ -1123,34 +1047,25 @@ export const HomePage = memo(function HomePage({
                   )}
                   <div className="home-hero-scrim" />
                   <div className="home-hero-content">
-                    {slide.isResume && (
-                      <span className="home-hero-kicker">{t("home.continuePlaying.kicker")}</span>
-                    )}
                     {heroLogo ? (
                       <img
                         className="home-hero-logo"
                         src={heroLogo}
-                        alt={slide.game.title}
+                        alt={slide.title}
                         draggable={false}
                         onError={(event) => {
                           event.currentTarget.style.visibility = "hidden";
                         }}
                       />
                     ) : (
-                      <h1 className="home-hero-title">{slide.game.title}</h1>
+                      <h1 className="home-hero-title">{slide.title}</h1>
                     )}
                     <div className="home-hero-meta">
                       {(() => {
-                        const genre = getPrimaryGenre(slide.game, t);
+                        const genre = getPrimaryGenre(slide, t);
                         return genre ? <span className="home-hero-chip">{genre}</span> : null;
                       })()}
                       <span className="home-hero-chip">{heroStore}</span>
-                      {slide.isResume && (() => {
-                        const lastPlayedMs = gameActivityTimestamp(slide.game, playtimeData);
-                        return lastPlayedMs > 0
-                          ? <span className="home-hero-chip">{formatCatalogLastPlayed(t, new Date(lastPlayedMs).toISOString())}</span>
-                          : null;
-                      })()}
                     </div>
                     <div className="home-hero-actions">
                       {heroLocked ? (
@@ -1164,16 +1079,16 @@ export const HomePage = memo(function HomePage({
                         <button
                           type="button"
                           className="home-hero-play"
-                          onClick={() => onPlayGame(slide.game)}
+                          onClick={() => onPlayGame(slide)}
                         >
                           <Play size={17} />
-                          {slide.isResume ? t("home.hero.resume") : t("home.hero.play")}
+                          {t("home.hero.play")}
                         </button>
                       )}
                       <button
                         type="button"
                         className="home-hero-details"
-                        onClick={() => setDetailsGame(slide.game)}
+                        onClick={() => setDetailsGame(slide)}
                       >
                         {t("home.hero.details")}
                       </button>
@@ -1185,7 +1100,7 @@ export const HomePage = memo(function HomePage({
                 <div className="home-hero-dots" role="tablist" aria-label={t("home.hero.carouselLabel")}>
                   {heroSlides.map((entry, index) => (
                     <button
-                      key={entry.game.id}
+                      key={entry.id}
                       type="button"
                       role="tab"
                       aria-selected={index === safeHeroIndex}
@@ -1238,16 +1153,6 @@ export const HomePage = memo(function HomePage({
               ))}
             </div>
           </section>
-        )}
-
-        {recentActivity.length > 0 && (
-          <ContinuePlayingRail
-            entries={recentActivity}
-            onPlay={onPlayGame}
-            onDetails={setDetailsGame}
-            onResumeRoute={onResumeRoute}
-            launchRoutes={launchRoutes}
-          />
         )}
 
         {games.some((game) => favoriteGameIds.includes(game.id)) && (

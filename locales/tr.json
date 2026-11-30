@@ -171,11 +171,6 @@
       "playNow": "Play Now",
       "variant": "{{variant}}",
       "storeCount": "{{count}} stores"
-    },
-    "continuePlaying": {
-      "railTitle": "Oynamaya devam et",
-      "neverPlayed": "Hiç oynanmadı",
-      "sessionCount": "{{count}} oturum"
     }
   },
   "library": {

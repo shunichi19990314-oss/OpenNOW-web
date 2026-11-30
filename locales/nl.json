@@ -171,11 +171,6 @@
       "playNow": "Play Now",
       "variant": "{{variant}}",
       "storeCount": "{{count}} stores"
-    },
-    "continuePlaying": {
-      "railTitle": "Verder spelen",
-      "neverPlayed": "Nooit gespeeld",
-      "sessionCount": "{{count}} sessies"
     }
   },
   "library": {

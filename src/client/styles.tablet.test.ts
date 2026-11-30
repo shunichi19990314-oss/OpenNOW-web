@@ -74,11 +74,11 @@ function coarseOnlyRules(): Rule[] {
   return tabletRoot.nodes
     .filter((node): node is AtRule => node.type === "atrule" && node.params.includes("pointer"))
     .filter((atRule) => !atRule.params.includes("any-pointer: coarse"))
-    // One block is intentionally finger-only: the extra 48px step for the play
-    // button. A touch-screen laptop's primary pointer is a mouse, so that is
-    // precisely the machine it should not apply to. The 44px launch target is
-    // guaranteed by the mode rules either way.
-    .filter((atRule) => !isPlayButtonOnly(atRule))
+    // One block is intentionally finger-only: the extra 48px step for the tablet
+    // play button. A touch-screen laptop's primary pointer is a mouse, so that
+    // is precisely the machine it should not apply to. Tablet PC has no
+    // always-visible launch button at all.
+    .filter((atRule) => !isTabletPlayButtonSizeOnly(atRule))
     .flatMap((atRule) => {
       const rules: Rule[] = [];
       atRule.walkRules((rule) => {
@@ -88,18 +88,25 @@ function coarseOnlyRules(): Rule[] {
     });
 }
 
-/** True when every rule in the block only touches the play button's size. */
-function isPlayButtonOnly(atRule: AtRule): boolean {
+/**
+ * True when every rule in the block only touches the tablet play button's size.
+ *
+ * Tablet PC must not be in such a block: its launch button is a hover
+ * affordance, so there is nothing permanently on screen to enlarge.
+ */
+function isTabletPlayButtonSizeOnly(atRule: AtRule): boolean {
   let touches = 0;
-  let playOnly = true;
+  let tabletPlayOnly = true;
   atRule.walkRules((rule) => {
     touches += 1;
+    if (!rule.selector.includes('[data-interaction-mode="tablet"]')) tabletPlayOnly = false;
+    if (!rule.selector.includes("game-card-play-button")) tabletPlayOnly = false;
     rule.walkDecls((decl) => {
       const size = decl.prop === "width" || decl.prop === "height";
-      if (!size || !rule.selector.includes("game-card-play-button")) playOnly = false;
+      if (!size) tabletPlayOnly = false;
     });
   });
-  return touches > 0 && playOnly;
+  return touches > 0 && tabletPlayOnly;
 }
 
 /** Every rule inside a `@media` whose params contain `needle`. */
@@ -199,7 +206,7 @@ describe("tablet: touch targets", () => {
     expect(selectors).not.toContain("[data-interaction-mode=\"desktop\"] .game-card-quick-actions");
   });
 
-  it("makes the play button reachable without a hover", () => {
+  it("makes the play button reachable without a hover on a tablet", () => {
     // The launch control. `opacity: 0; pointer-events: none` until `:hover`
     // meant a tap could never start a game on a tablet — the whole report in
     // one rule.
@@ -214,6 +221,19 @@ describe("tablet: touch targets", () => {
     });
     expect(map.get("pointer-events")).toBe("auto");
     expect(map.get("opacity")).toBe("1");
+  });
+
+  it("keeps the launch button off the poster in tablet-PC mode", () => {
+    // Requested: on a タブレットパソコン the game-start button must not be shown
+    // all the time. Tablet PC keeps the favourite/details pair permanent (they
+    // cannot be hovered into existence with a finger) and leaves the launch
+    // button on its hover reveal, exactly like the desktop.
+    const launchSelectors = modeSelectors().filter((selector) =>
+      selector.includes("game-card-play-button"),
+    );
+    for (const selector of launchSelectors) {
+      expect(selector).not.toContain('[data-interaction-mode="hybrid"]');
+    }
   });
 
   it("leaves the desktop play button hidden until hover", () => {
@@ -359,10 +379,12 @@ describe("interaction mode drives the catalog buttons", () => {
     // still shows them, and choosing "desktop" on a touchscreen returns them to
     // hover affordances.
     const selectors = modeSelectors();
-    for (const mode of ["tablet", "hybrid"]) {
-      expect(selectors).toContain(`[data-interaction-mode="${mode}"] .game-card .game-card-play-button`);
-      expect(selectors).toContain(`[data-interaction-mode="${mode}"] .game-card-quick-actions`);
-    }
+    expect(selectors).toContain('[data-interaction-mode="tablet"] .game-card .game-card-play-button');
+    expect(selectors).toContain('[data-interaction-mode="tablet"] .game-card-quick-actions');
+    expect(selectors).toContain('[data-interaction-mode="hybrid"] .game-card-quick-actions');
+    // The launch button is deliberately absent from tablet PC (see its own
+    // test): only the favourite/details pair is permanent there.
+    expect(selectors).not.toContain('[data-interaction-mode="hybrid"] .game-card .game-card-play-button');
     expect(selectors.some((selector) => selector.includes('game-card'))).toBe(true);
     // `desktop` must have no rules at all: its presentation is the base sheet.
     const desktopRules = modeSelectors().filter((selector) =>
@@ -407,9 +429,11 @@ describe("interaction mode drives the catalog buttons", () => {
     expect(map.get("min-width")).toBe("44px");
   });
 
-  it("does not inflate the play button in tablet-PC mode on a mouse", () => {
-    // The 48px step is gated on the pointer query, not the mode, so setting
-    // `hybrid` on a laptop does not enlarge the launch control.
+  it("only enlarges the play button where it is permanently on screen", () => {
+    // The 48px step is gated on the pointer query, and only the tablet has an
+    // always-visible launch button to enlarge: tablet PC keeps the desktop's
+    // hover reveal, so a size step there would apply to a button that is not
+    // shown.
     const coarseRules = rulesInMedia("(pointer: coarse)");
     const wide = coarseRules.filter((rule) => {
       const map = new Map<string, string>();
@@ -420,8 +444,8 @@ describe("interaction mode drives the catalog buttons", () => {
     });
     expect(wide.length).toBeGreaterThan(0);
     for (const rule of wide) {
-      expect(rule.selector).toContain('[data-interaction-mode="hybrid"]');
       expect(rule.selector).toContain('[data-interaction-mode="tablet"]');
+      expect(rule.selector).not.toContain('[data-interaction-mode="hybrid"]');
     }
   });
 

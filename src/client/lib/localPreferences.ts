@@ -5,7 +5,7 @@ import { gameActivityMs } from "./playtimeStore";
 
 /**
  * Small, dependency-free persistence + derivation helpers shared by the
- * convenience features (favorites toggle, "Continue playing" rail).
+ * convenience features (favorites toggle, playtime history).
  *
  * Everything here is pure or storage-injectable so it can be unit tested
  * without a DOM, and every read is defensive: a corrupted or hand-edited
@@ -93,57 +93,23 @@ export function loadPlaytimeStore(storage?: KeyValueStorage | null): PlaytimeSto
   return store;
 }
 
-/** Absolute epoch ms of the newest activity signal we have for a game. */
 /**
  * Newest activity signal for a game (local tracker or catalog).
  *
- * Delegates to `playtimeStore.gameActivityMs` so the rail, the hero and the
- * library all agree on "last played" — they previously used different sources
- * and could show "3日前" next to "未プレイ" for the same game.
+ * Delegates to `playtimeStore.gameActivityMs` so the library's "last played"
+ * column and its playtime summary agree — they previously used different
+ * sources and could show "3日前" next to "未プレイ" for the same game.
  */
 export function gameActivityTimestamp(game: GameInfo, playtime: PlaytimeData): number {
   return gameActivityMs(game, playtime);
 }
 
-export interface RecentActivityEntry {
-  game: GameInfo;
-  lastPlayedMs: number;
-  totalSeconds: number;
-  sessionCount: number;
-}
-
 /**
- * Games ordered by newest activity, newest first.
- *
- * Games without any local or catalog activity signal are excluded so the rail
- * never fills up with entries that only exist because the catalog listed them.
- */
-export function summarizeRecentActivity(
-  games: readonly GameInfo[],
-  playtime: PlaytimeData,
-): RecentActivityEntry[] {
-  const entries: RecentActivityEntry[] = [];
-  for (const game of games) {
-    const lastPlayedMs = gameActivityTimestamp(game, playtime);
-    const record = playtime[game.id];
-    const totalSeconds = toNonNegativeNumber(record?.totalSeconds);
-    const sessionCount = toNonNegativeNumber(record?.sessionCount);
-    if (lastPlayedMs <= 0 && totalSeconds <= 0 && sessionCount <= 0) continue;
-    entries.push({ game, lastPlayedMs, totalSeconds, sessionCount });
-  }
-  return entries.sort((left, right) => {
-    if (left.lastPlayedMs !== right.lastPlayedMs) return right.lastPlayedMs - left.lastPlayedMs;
-    if (left.totalSeconds !== right.totalSeconds) return right.totalSeconds - left.totalSeconds;
-    return compareGameTitles(left.game.title, right.game.title);
-  });
-}
-
-/**
- * Locale-aware title ordering for the rail and the palette.
+ * Locale-aware title ordering for every catalog list and the palette.
  *
  * A bare `localeCompare` uses the runtime default locale, so the same catalog
  * can order "Ångström" before/after "Zebra" depending on the browser's OS
- * language — and the rail and the grid would then disagree. Pinning the
+ * language — and the palette and the grid would then disagree. Pinning the
  * comparison to the active UI language keeps every list consistent, and
  * `sensitivity: "base"` keeps the order stable across platforms.
  */
@@ -162,7 +128,7 @@ export function compareGameTitles(left: string, right: string): number {
  * Human readable total playtime.
  *
  * The unit words come from the caller (`t("app.units.hours")` etc.) instead of
- * being baked in as "h"/"min": the rail and the library used to render the
+ * being baked in as "h"/"min": the library used to render the
  * desktop client's compact English units on an otherwise Japanese page, which
  * read as "4 min" right next to "2日前". Formatting stays here, wording does not.
  */
@@ -200,7 +166,7 @@ const DEFAULT_PLAYTIME_UNITS: PlaytimeUnitLabels = {
  * Build the playtime units from the active translations.
  *
  * `t` is passed in rather than imported so this module stays DOM/React free
- * (the library page and the rail both call it during render).
+ * (the library page calls it during render).
  */
 export function playtimeUnits(t: (key: string, values?: Record<string, string | number>) => string): PlaytimeUnitLabels {
   return {

@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
  *
  * The catalog pages paint the `.catalog-atmosphere` shader behind the content.
  * Its fragment shader is authored for the dark controller shell (base colour
- * `vec3(0.004, 0.008, 0.009)`), and the "continue playing" tiles were styled
+ * `vec3(0.004, 0.008, 0.009)`), and the surfaces painted over it were styled
  * with a translucent white wash that only reads on that dark shell. In the
  * light appearance the two combined into a grey page: card titles landed at
  * roughly 3.5:1 and the muted metadata line under 2:1.
@@ -53,52 +53,6 @@ function declarationsOfFamily(prefix: string): Array<{ selector: string; prop: s
   });
   return found;
 }
-
-describe("continue playing rail surfaces", () => {
-  it("paints the tile from tokens instead of a dark-only white wash", () => {
-    const tile = declarations(".home-continue-tile");
-    expect(tile.get("background")).toBe("var(--card)");
-    expect(tile.get("border")?.startsWith("1px solid var(--panel-border)")).toBe(true);
-  });
-
-  it("never uses a literal white overlay on any continue-tile surface", () => {
-    const offenders = declarationsOfFamily(".home-continue-tile").filter((decl) =>
-      LITERAL_WHITE.test(decl.value),
-    );
-    expect(offenders).toEqual([]);
-  });
-
-  it("does not darken the accent with black for the hover play button", () => {
-    // `color-mix(… var(--accent) 88%, #000)` was invisible against a light
-    // card; the button now uses the accent fill plus the computed on-accent ink.
-    const play = declarations(".home-continue-tile-play");
-    expect(play.get("background")).toBe("var(--accent)");
-    expect(play.get("color")).toBe("var(--accent-on)");
-    expect(play.get("background")?.includes("#000")).not.toBe(true);
-  });
-
-  it("gives the metadata lines a light-mode contrast lift", () => {
-    const meta = declarations('[data-theme="light"] .home-continue-tile-meta');
-    const muted = declarations('[data-theme="light"] .home-continue-tile-meta--muted');
-    // Both must resolve to a solid-ish ink mix rather than the 55% alpha token,
-    // which is tuned for the near-black dark shell.
-    expect(meta.get("color")).toContain("color-mix");
-    expect(muted.get("color")).toContain("color-mix");
-    expect(meta.get("color")).toContain("var(--ink)");
-    expect(muted.get("color")).toContain("var(--ink)");
-  });
-
-  it("keeps the compact continue card on tokens too", () => {
-    const card = declarations(".home-continue-card");
-    expect(card.get("background")).toContain("var(--card)");
-    expect(LITERAL_WHITE.test(card.get("background") ?? "")).toBe(false);
-    expect(card.get("border")?.includes("var(--panel-border)")).toBe(true);
-
-    const play = declarations(".home-continue-play");
-    expect(play.get("color")).toBe("var(--accent-on)");
-    expect(play.get("background")).toBe("var(--accent)");
-  });
-});
 
 describe("catalog atmosphere in light mode", () => {
   it("fades the dark shader instead of washing the page grey", () => {
