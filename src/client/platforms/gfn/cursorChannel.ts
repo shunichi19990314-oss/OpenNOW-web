@@ -203,6 +203,15 @@ export class GfnCursorOverlayController {
   private currentCursor: GfnCursorShape = PREDEFINED_CURSORS[1]!;
   private cursorVisible = false;
   private pointerLocked = false;
+  /**
+   * Tablet mode: the server cursor is not drawn at all.
+   *
+   * `cursor_channel` keeps running — the position is still needed to aim the
+   * server-side pointer — only the painting stops. Suppressing the draw rather
+   * than closing the channel means switching tablet mode off restores the
+   * pointer instantly, without tearing the session down.
+   */
+  private pointerHidden = false;
   private positionX = 0;
   private positionY = 0;
   private positionInitialized = false;
@@ -265,6 +274,27 @@ export class GfnCursorOverlayController {
     }
     this.pointerLocked = active;
     this.applyCursorVisibility();
+  }
+
+  /**
+   * Stops drawing the in-game pointer.
+   *
+   * Both surfaces are suppressed: the overlay canvas that mirrors the server's
+   * `cursor_channel` shape, and the CSS cursor on the video element (which
+   * `applyCursorVisibility` otherwise sets from the same channel). Leaving the
+   * CSS one alone would keep a second, stationary pointer on screen, which is
+   * the thing a tablet user is trying to get rid of.
+   */
+  public setPointerHidden(hidden: boolean): void {
+    if (this.pointerHidden === hidden) {
+      return;
+    }
+    this.pointerHidden = hidden;
+    this.applyCursorVisibility();
+  }
+
+  public isPointerHidden(): boolean {
+    return this.pointerHidden;
   }
 
   public handleMessage(bytes: Uint8Array): boolean {
@@ -510,6 +540,14 @@ export class GfnCursorOverlayController {
   }
 
   private applyCursorVisibility(): void {
+    if (this.pointerHidden) {
+      // Nothing is painted, but the overlay position keeps updating, so turning
+      // tablet mode off brings the pointer back where it actually is.
+      this.canvas.style.visibility = "hidden";
+      this.videoElement.style.cursor = "none";
+      return;
+    }
+
     const hasOverlayImage =
       this.cursorVisible
       && !!this.currentCursor.image

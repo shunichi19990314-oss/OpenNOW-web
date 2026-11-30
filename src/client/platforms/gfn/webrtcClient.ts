@@ -195,6 +195,12 @@ interface ClientOptions {
   microphoneDeviceId?: string;
   /** Use the WebRTC cursor_channel overlay; false leaves cursor rendering to the stream/server. */
   nativeCursorOverlay?: boolean;
+  /**
+   * Tablet mode: do not draw the mouse pointer over the stream. The cursor
+   * channel stays subscribed so the position stays current, only the painting
+   * stops — see `GfnCursorOverlayController.setPointerHidden`.
+   */
+  hideStreamPointer?: boolean;
   /** Adapt the bitrate ceiling at runtime from measured RTT and packet loss (default true). */
   adaptiveBitrate?: boolean;
   /** Mouse sensitivity multiplier (1.0 = default) */
@@ -652,6 +658,23 @@ export class GfnWebRtcClient {
     return this.options.nativeCursorOverlay !== false;
   }
 
+  /**
+   * Applies tablet mode's pointer suppression to a live session.
+   *
+   * Setting it at construction time is not enough: the switch lives in Settings,
+   * which can be opened mid-stream from the sidebar. Without this the pointer
+   * would only disappear on the next launch.
+   */
+  public setHideStreamPointer(value: boolean): void {
+    const hidden = Boolean(value);
+    if (this.options.hideStreamPointer === hidden) {
+      return;
+    }
+    this.options.hideStreamPointer = hidden;
+    this.cursorOverlay?.setPointerHidden(hidden);
+    this.log(`Stream pointer ${hidden ? "hidden" : "shown"}`);
+  }
+
   public setNativeCursorOverlayEnabled(value: boolean): void {
     const enabled = Boolean(value);
     if (this.isNativeCursorOverlayEnabled() === enabled) {
@@ -670,6 +693,7 @@ export class GfnWebRtcClient {
     if (!this.cursorOverlay) {
       this.cursorOverlay = new GfnCursorOverlayController(this.options.videoElement);
       this.cursorOverlay.setFallbackResolution(parseResolution(this.currentResolution));
+      this.cursorOverlay.setPointerHidden(this.options.hideStreamPointer === true);
       const lockElement = document.pointerLockElement;
       const pointerLockTarget = this.options.videoElement.parentElement;
       this.cursorOverlay.setPointerLocked(
@@ -3436,6 +3460,9 @@ export class GfnWebRtcClient {
     if (this.isNativeCursorOverlayEnabled()) {
       this.cursorOverlay = new GfnCursorOverlayController(videoElement);
       this.cursorOverlay.setFallbackResolution(parseResolution(this.currentResolution));
+      // Tablet mode: the channel is still needed to keep the position current,
+      // the painting is not.
+      this.cursorOverlay.setPointerHidden(this.options.hideStreamPointer === true);
     } else {
       this.cursorOverlay = null;
     }

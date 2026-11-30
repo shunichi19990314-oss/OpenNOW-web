@@ -78,6 +78,7 @@ import { loadStoredCodecResults, saveStoredCodecResults, testCodecSupport, type 
 import { clampBitrateForConnection, readNavigatorConnection } from "./lib/connectionBitrate";
 import { ensureNotificationPermission, notifyQueueFailed, notifyStreamReady } from "./lib/queueNotifier";
 import { DEVICE_STREAM_DEFAULTS, WEB_DEFAULT_SETTINGS, fitResolutionToDisplay, getAutomaticMaxBitrateMbps } from "./webDefaults";
+import { detectPointerClass, resolveTabletMode } from "./lib/touchDevices";
 import {
   createSyntheticDirectLaunchGame,
   findDirectLaunchTarget,
@@ -315,6 +316,7 @@ export function App(): JSX.Element {
     queueNotifications: true,
     adaptiveBitrate: true,
     touchGamepadEnabled: false,
+    tabletModeEnabled: false,
     autoCheckForUpdates: true,
     updateChannel: "stable",
     lastSeenReleaseHighlightsVersion: "",
@@ -498,6 +500,14 @@ export function App(): JSX.Element {
       return false;
     }
   });
+  // Tablet mode: the on-screen gamepad and the pointer suppression are driven by
+  // one resolved state, so the settings switch and the touch-device default
+  // cannot disagree with each other.
+  const tabletMode = useMemo(
+    () => resolveTabletMode(detectPointerClass(), settings.tabletModeEnabled),
+    [settings.tabletModeEnabled],
+  );
+
   const handleVirtualGamepadFrame = useCallback((frame: VirtualGamepadFrame) => {
     clientRef.current?.sendVirtualGamepadFrame(frame);
   }, []);
@@ -1840,6 +1850,28 @@ export function App(): JSX.Element {
         // ignore
       }
     }
+    if (key === "tabletModeEnabled") {
+      // The pointer can be hidden mid-session: Settings is reachable from the
+      // in-stream sidebar, and waiting for the next launch to honour it was the
+      // whole complaint. The resolved value, not the raw setting, is what the
+      // stream cares about.
+      const hidePointer = resolveTabletMode(detectPointerClass(), value as boolean).hidePointer;
+      try {
+        // Order matters: the overlay has to exist before it can be hidden, and
+        // `setNativeCursorOverlayEnabled(false)` disposes it.
+        if (hidePointer) {
+          clientRef.current?.setNativeCursorOverlayEnabled(true);
+        }
+        clientRef.current?.setHideStreamPointer(hidePointer);
+        if (!hidePointer) {
+          // Leaving tablet mode restores the user's own overlay preference, so
+          // this reads the current setting rather than assuming `true`.
+          clientRef.current?.setNativeCursorOverlayEnabled(settings.nativeCursorOverlay);
+        }
+      } catch {
+        // ignore
+      }
+    }
     if (key === "adaptiveBitrate") {
       try {
         clientRef.current?.setAdaptiveBitrateEnabled(value as boolean);
@@ -1858,7 +1890,10 @@ export function App(): JSX.Element {
         // ignore
       }
     }
-  }, [settingsLoaded]);
+    // `settings.nativeCursorOverlay` is read above to restore the overlay when
+    // tablet mode is switched off; without it the closure would restore a stale
+    // value from whenever the callback was last created.
+  }, [settingsLoaded, settings.nativeCursorOverlay]);
 
   useEffect(() => {
     if (!settingsLoaded || !subscriptionInfo || settings.resolution === "auto") {
@@ -2394,7 +2429,12 @@ export function App(): JSX.Element {
         autoFullScreen: settings.autoFullScreen,
         microphoneMode: settings.microphoneMode,
         microphoneDeviceId: settings.microphoneDeviceId || undefined,
-        nativeCursorOverlay: settings.nativeCursorOverlay,
+        // Tablet mode needs the overlay ON even if the user turned it off: only
+        // a client-drawn pointer can be suppressed. With the overlay disabled the
+        // server bakes the pointer into the video frame, where no CSS or canvas
+        // rule can remove it — tablet mode would appear not to work.
+        nativeCursorOverlay: settings.nativeCursorOverlay || tabletMode.hidePointer,
+        hideStreamPointer: tabletMode.hidePointer,
         adaptiveBitrate: settings.adaptiveBitrate,
         mouseSensitivity: settings.mouseSensitivity,
         mouseAcceleration: settings.mouseAcceleration,
@@ -4370,7 +4410,9 @@ export function App(): JSX.Element {
           <StreamView
             videoRef={videoRef}
             audioRef={audioRef}
-            touchGamepadEnabled={touchGamepadAvailable && settings.touchGamepadEnabled}
+            touchGamepadEnabled={
+              touchGamepadAvailable && (tabletMode.gamepad || settings.touchGamepadEnabled)
+            }
             onVirtualGamepadFrame={handleVirtualGamepadFrame}
             onVirtualGamepadRelease={handleVirtualGamepadRelease}
             diagnosticsStore={diagnosticsStore}

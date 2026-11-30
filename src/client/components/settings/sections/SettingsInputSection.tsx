@@ -319,6 +319,25 @@ export function SettingsInputSection({ settings, showAll, handleChange }: Settin
           <div className="settings-row-top settings-row-top--compact">
             <label className="settings-label settings-label--wrap">
               <span className="settings-label-title">
+                {t("settings.input.tabletMode")}
+              </span>
+            </label>
+            <label className="settings-toggle">
+              <input
+                type="checkbox"
+                checked={settings.tabletModeEnabled}
+                onChange={(e) => handleChange("tabletModeEnabled", e.target.checked)}
+              />
+              <span className="settings-toggle-track" />
+            </label>
+          </div>
+          <span className="settings-subtle-hint">{t("settings.input.tabletModeHint")}</span>
+        </div>
+
+        <div className="settings-row settings-row--column">
+          <div className="settings-row-top settings-row-top--compact">
+            <label className="settings-label settings-label--wrap">
+              <span className="settings-label-title">
                 {t("settings.input.touchGamepad")}
               </span>
             </label>

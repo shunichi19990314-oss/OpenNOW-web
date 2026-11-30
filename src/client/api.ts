@@ -20,7 +20,7 @@ import {
 import { unsupportedNativeCloudGsyncCapabilities } from "@shared/cloudGsync";
 import type { BrowserSession, QrChallenge, QrPollResult } from "./types";
 import { WEB_DEFAULT_SETTINGS } from "./webDefaults";
-import { detectPointerClass, resolveTouchGamepadDefault } from "./lib/touchDevices";
+import { detectPointerClass, resolveTabletMode, resolveTouchGamepadDefault } from "./lib/touchDevices";
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
@@ -90,6 +90,12 @@ function readSettings(): Settings {
         detectPointerClass(),
         stored.touchGamepadEnabled,
       ),
+      // Same rule for the umbrella switch: a tablet gets tablet mode once,
+      // without having to find it, and an explicit choice is never overridden.
+      tabletModeEnabled: resolveTabletMode(
+        detectPointerClass(),
+        stored.tabletModeEnabled,
+      ).gamepad,
       streamClientMode: "web",
       transportMode: "webrtc",
       showNativeStreamerStats: false,
@@ -482,6 +488,7 @@ const bridge: OpenNowApi = {
     const settings = {
       ...WEB_DEFAULT_SETTINGS,
       touchGamepadEnabled: resolveTouchGamepadDefault(detectPointerClass(), undefined),
+      tabletModeEnabled: resolveTabletMode(detectPointerClass(), undefined).gamepad,
     };
     writeSettings(settings);
     return settings;

@@ -178,3 +178,57 @@ export function resolveTouchGamepadDefault(
   if (typeof stored === "boolean") return stored;
   return pointerClass === "coarse";
 }
+
+/**
+ * What tablet mode actually turns on.
+ *
+ * The switch is a shortcut, not a new subsystem: both of these already exist
+ * and can still be set by hand. The point is that a tablet should not have to
+ * find two separate rows before it can play, and that a desktop never gets
+ * either of them forced on it.
+ *
+ * Deliberately NOT included: a finger trackpad that moves the in-game pointer.
+ * The client has no path that injects synthetic relative mouse movement, and
+ * adding one would mean fighting the input queue and pointer-lock handling for
+ * a feature nobody has asked for. Pointer control on a tablet comes from the
+ * on-screen gamepad, which the server receives as a virtual controller.
+ */
+export interface TabletModeState {
+  /** On-screen sticks and buttons. */
+  gamepad: boolean;
+  /**
+   * Hide the mouse pointer drawn over the stream: both the CSS cursor on the
+   * video and the `cursor_channel` overlay canvas. A touch player is driving
+   * the game with the gamepad, so the extra pointer is only a stuck artefact.
+   */
+  hidePointer: boolean;
+}
+
+/**
+ * Resolves the effective tablet mode.
+ *
+ * `settings.tabletModeEnabled` is the user's choice. When they have made one it
+ * always wins, in both directions: a tablet user who turned tablet mode off
+ * gets a normal mouse-driven stream back, which is useful with an external
+ * mouse. When they have not, a touch-first device gets it by default (same rule
+ * as `resolveTouchGamepadDefault`), because the alternative is shipping a
+ * catalog you can open but not play.
+ */
+export function resolveTabletMode(
+  pointerClass: PointerClass,
+  setting: boolean | undefined,
+): TabletModeState {
+  if (typeof setting === "boolean") {
+    return { gamepad: setting, hidePointer: setting };
+  }
+  const active = pointerClass === "coarse";
+  return { gamepad: active, hidePointer: active };
+}
+
+/** Convenience predicate for the same rule, for callers that only branch. */
+export function isTabletModeActive(
+  pointerClass: PointerClass,
+  setting: boolean | undefined,
+): boolean {
+  return resolveTabletMode(pointerClass, setting).gamepad;
+}
