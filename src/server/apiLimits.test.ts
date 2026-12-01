@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import { speedTestInternals } from "./api";
@@ -145,5 +147,34 @@ describe("diagnostics saturation stream", () => {
     expect(claimSpeedTestSlot("diagnostics-user", 100_000)).toBeNull();
     // Proves the slot is still claimable straight after the streams would run.
     expect(claimSpeedTestSlot("diagnostics-user", 100_100)).not.toBeNull();
+  });
+});
+
+/**
+ * The paced stream writes for as long as the caller keeps reading, so the error
+ * paths are easy to get wrong in ways a type check cannot see: a status code
+ * set after the first chunk crashes the response, and a listener added per
+ * back-pressure event leaks on a slow client. Both happened.
+ */
+describe("diagnostics stream error paths", () => {
+  const source = readFileSync(new URL("./api.ts", import.meta.url), "utf8");
+
+  it("never sets a status code after the stream has started", () => {
+    // `response.end()` + `return` is the only mid-stream refusal: the headers
+    // went out with the first chunk, so a 429 there would throw
+    // ERR_HTTP_HEADERS_SENT.
+    const streamHandler = source.slice(source.indexOf('app.get("/api/speedtest/stream"'));
+    const body = streamHandler.slice(0, streamHandler.indexOf('app.get("/api/providers"'));
+    // The only 429 in the handler is the pre-flight concurrency refusal.
+    expect(body.match(/status\(429\)/g) ?? []).toHaveLength(1);
+    expect(body.indexOf("status(429)")).toBeLessThan(body.indexOf("response.write(chunk)"));
+  });
+
+  it("writes back-pressure waits through a helper that removes its listeners", () => {
+    expect(source).toContain("function waitForDrain");
+    expect(source).toContain('response.off("drain", done)');
+    expect(source).toContain('response.off("close", done)');
+    // No bare `once(` pair left in a write loop.
+    expect(source).not.toContain('response.once("drain", resolve)');
   });
 });
