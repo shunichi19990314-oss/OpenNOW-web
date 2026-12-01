@@ -14,6 +14,7 @@ import {
   catalogBrowseCacheKey,
   FEATURED_GAMES_CACHE_SCOPE,
   fetchPublicGames,
+  isFeaturedCacheStale,
   loadAccountScopedFromCache,
   resolveAccountCacheId,
   shouldBypassGamesCache,
@@ -510,13 +511,26 @@ export async function fetchFeaturedGamesUncached(
   return featuredGamesFromPanels(payload).slice(0, 6);
 }
 
-export async function fetchFeaturedGames(
+export interface FeaturedGamesResult {
+  games: GameInfo[];
+}
+
+/**
+ * The hero list, plus whether it is stale.
+ *
+ * `CacheManager` keeps serving an entry past its expiry (it only logs "stale"),
+ * so a plain cache read would pin the same MARQUEE panel forever: every visit
+ * would show the list from the first one, and nothing would ever refetch it.
+ * The entry's own timestamp is checked against the shorter featured freshness
+ * window, and an expired one is refreshed inline — it is a single cheap fetch,
+ * so the visitor still gets an answer before the page has to draw anything.
+ */
+export async function fetchFeaturedGamesResult(
   token: string,
   providerStreamingBaseUrl?: string,
   accountId?: string,
   proxyUrl?: string,
-  options?: { skipCache?: boolean },
-): Promise<GameInfo[]> {
+): Promise<FeaturedGamesResult> {
   const cached = await loadAccountScopedFromCache<GameInfo[]>(
     FEATURED_GAMES_CACHE_SCOPE,
     accountId,
@@ -524,11 +538,8 @@ export async function fetchFeaturedGames(
     providerStreamingBaseUrl,
     proxyUrl,
   );
-  if (cached && !options?.skipCache) {
-    // Stale is fine here: the caller serves this immediately and refreshes in
-    // the background, so the visitor never waits for a hero that is minutes old
-    // to be replaced.
-    return cached.data;
+  if (cached && !isFeaturedCacheStale(cached.metadata?.timestamp ?? null)) {
+    return { games: cached.data };
   }
 
   const games = await fetchFeaturedGamesUncached(token, providerStreamingBaseUrl, proxyUrl);
@@ -542,7 +553,17 @@ export async function fetchFeaturedGames(
     );
     await cacheManager.saveToCache(cacheKey, games);
   }
-  return games;
+  return { games };
+}
+
+export async function fetchFeaturedGames(
+  token: string,
+  providerStreamingBaseUrl?: string,
+  accountId?: string,
+  proxyUrl?: string,
+): Promise<GameInfo[]> {
+  const result = await fetchFeaturedGamesResult(token, providerStreamingBaseUrl, accountId, proxyUrl);
+  return result.games;
 }
 
 export async function fetchStorePanels(

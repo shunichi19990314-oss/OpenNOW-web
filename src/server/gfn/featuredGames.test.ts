@@ -44,7 +44,7 @@ describe("featured games request", () => {
   });
 
   it("serves a cached list rather than making the visitor wait", () => {
-    const start = catalogSource.indexOf("export async function fetchFeaturedGames(");
+    const start = catalogSource.indexOf("export async function fetchFeaturedGamesResult(");
     const body = catalogSource.slice(start, start + 1400);
     // Cache read comes before the network path.
     expect(body.indexOf("loadAccountScopedFromCache")).toBeGreaterThan(-1);
@@ -90,10 +90,42 @@ describe("client wiring", () => {
     expect(catalogHook).toContain("applyFeaturedGames(rememberedFeatured)");
   });
 
+  it("rewrites the snapshot once the hero arrives, without dropping a remembered one", () => {
+    // The catalog/library handlers can finish before the hero request; they
+    // would then persist an empty hero. And a failed refresh must not wipe a
+    // remembered hero off the screen.
+    expect(catalogHook).toContain("persistCatalogSnapshot(session, latestCatalogResult, latestLibraryGames, catalogQueryKey, proxyUrl)");
+    const featuredRequest = catalogHook.slice(catalogHook.indexOf("window.openNow.fetchFeaturedGames"));
+    const catchBlock = featuredRequest.slice(featuredRequest.indexOf(".catch("), featuredRequest.indexOf(".finally("));
+    expect(catchBlock).not.toContain("applyFeaturedGames([])");
+  });
+
   it("keeps one code path for writing the featured list", () => {
     // Every write goes through the helper, so the ref used for persistence
     // cannot drift from the state the page renders.
     expect(catalogHook.match(/setFeaturedGames\(/g) ?? []).toHaveLength(1);
     expect(catalogHook).toContain("const applyFeaturedGames = useCallback");
+  });
+});
+
+describe("Codex review regressions", () => {
+  it("refreshes the featured cache once it ages past the TTL", () => {
+    // CacheManager keeps serving an entry after `expiresAt`; a plain read would
+    // pin the first MARQUEE panel forever.
+    const start = catalogSource.indexOf("export async function fetchFeaturedGamesResult");
+    const body = catalogSource.slice(start, catalogSource.indexOf("export async function fetchFeaturedGames(", start));
+    expect(body).toContain("isFeaturedCacheStale(cached.metadata?.timestamp ?? null)");
+    // The stale check must gate the cache return, not follow it.
+    expect(body.indexOf("isFeaturedCacheStale")).toBeLessThan(body.indexOf("return { games: cached.data }"));
+  });
+
+  it("refuses to let a browser cache an account-scoped hero", () => {
+    // `private, max-age=60` is keyed by URL only, so switching accounts inside
+    // the window showed account A's carousel to account B.
+    const featuredRoute = apiSource.slice(apiSource.indexOf('app.get("/api/catalog/featured"'));
+    const body = featuredRoute.slice(0, featuredRoute.indexOf('app.get("/api/catalog"'));
+    expect(body).toContain('"Cache-Control", "no-store"');
+    // Specifically: no time-based caching directive on this route.
+    expect(body).not.toMatch(/setHeader\("Cache-Control",\s*"[^"]*max-age/);
   });
 });

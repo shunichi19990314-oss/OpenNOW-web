@@ -538,9 +538,16 @@ export function registerApi(app: Express): void {
       auth.provider.streamingServiceUrl,
       auth.user.userId,
     );
-    // Short cache: the list changes rarely, and the client also keeps its own
-    // copy, so a stale minute is invisible.
-    response.setHeader("Cache-Control", "private, max-age=60");
+    // `no-store`, not `private, max-age=60`.
+    //
+    // The response depends on who is asking, but the browser's HTTP cache is
+    // keyed by URL — `private` keeps it out of shared proxies while still
+    // letting *this* browser reuse it. Switching accounts within the cache
+    // window would then show account A's carousel to account B (and B would
+    // save it in its own snapshot). The client already keeps its own copy in
+    // localStorage, which is per-account, so nothing is lost by refusing to
+    // cache the HTTP response at all.
+    response.setHeader("Cache-Control", "no-store");
     response.json({ games });
   }));
 
@@ -553,6 +560,8 @@ export function registerApi(app: Express): void {
       searchQuery: typeof request.query.q === "string" ? request.query.q : undefined,
       fetchCount: 100,
     };
+    // Account-scoped: see the note on /api/catalog/featured.
+    response.setHeader("Cache-Control", "no-store");
     response.json(await browseCatalogUncached(input));
   }));
 

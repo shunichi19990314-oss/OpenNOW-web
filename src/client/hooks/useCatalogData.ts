@@ -362,8 +362,6 @@ export function useCatalogData({
     // which is one cheap panel fetch. It used to be a slice of the catalogue
     // response, so the banner could not appear until the whole catalogue had
     // been paged and enriched — the reported "バーが出るまで時間がかかる".
-    // `forceFeatured` covers the case where a remembered catalogue is painted
-    // but no remembered hero came with it.
     setIsLoadingFeaturedGames(true);
     void window.openNow.fetchFeaturedGames({
       token,
@@ -371,10 +369,21 @@ export function useCatalogData({
       providerStreamingBaseUrl: streamingBaseUrl,
       proxyUrl,
     }).then((featured) => {
-      if (isCurrentLoad()) applyFeaturedGames(featured);
+      if (!isCurrentLoad()) return;
+      applyFeaturedGames(featured);
+      // The catalogue and library handlers above already wrote a snapshot, and
+      // they can finish before this request does — in which case the snapshot
+      // captured an empty or stale hero, and the next visit would show a
+      // skeleton for no reason. Rewrite it now that the real list is known.
+      if (latestCatalogResult && latestLibraryGames) {
+        persistCatalogSnapshot(session, latestCatalogResult, latestLibraryGames, catalogQueryKey, proxyUrl);
+      }
     }).catch((error) => {
       console.warn("Featured games load failed:", error);
-      if (isCurrentLoad()) applyFeaturedGames([]);
+      // Do not clear: on a return visit the remembered list is already on
+      // screen, and a transient failure should leave it there rather than
+      // replacing a working hero with an empty one. With nothing remembered
+      // there is nothing to preserve, and the placeholder simply goes away.
     }).finally(() => {
       // Always clear: a background reload must not leave the skeleton up.
       if (isCurrentLoad()) setIsLoadingFeaturedGames(false);
