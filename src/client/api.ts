@@ -452,7 +452,9 @@ const bridge: OpenNowApi = {
     const games = (await api<{ games: GameInfo[] }>("/api/catalog")).games;
     return [{ id: "web-catalog", title: "注目", sections: [{ id: "featured", title: "注目", games }] }];
   },
-  fetchFeaturedGames: async () => (await api<{ games: GameInfo[] }>("/api/catalog")).games.slice(0, 20),
+  // Its own route: the hero must not wait for the full catalogue, which is what
+  // it used to do when this read `/api/catalog`.
+  fetchFeaturedGames: async () => (await api<{ games: GameInfo[] }>("/api/catalog/featured")).games,
   fetchLibraryGames: async () => (await api<{ games: GameInfo[] }>("/api/library")).games,
   browseCatalog: (input) => api(`/api/catalog${input.searchQuery ? `?q=${encodeURIComponent(input.searchQuery)}` : ""}`),
   fetchPublicGames: () => api("/api/public-games"),

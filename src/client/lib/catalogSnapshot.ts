@@ -8,6 +8,13 @@ export interface CatalogSnapshot {
   streamingBaseUrl: string;
   queryKey: string;
   games: GameInfo[];
+  /**
+   * The hero carousel as it looked last visit.
+   *
+   * Optional because snapshots written before this field existed are still on
+   * disk; absent simply means the hero has to come from the network.
+   */
+  featuredGames?: GameInfo[];
   libraryGames: GameInfo[];
   filterGroups: CatalogFilterGroup[];
   sortOptions: CatalogSortOption[];
@@ -51,6 +58,7 @@ export function loadCatalogSnapshot(
       streamingBaseUrl: parsed.streamingBaseUrl,
       queryKey: parsed.queryKey,
       games: parsed.games,
+      featuredGames: Array.isArray(parsed.featuredGames) ? parsed.featuredGames : [],
       libraryGames: Array.isArray(parsed.libraryGames) ? parsed.libraryGames : [],
       filterGroups: Array.isArray(parsed.filterGroups) ? parsed.filterGroups : [],
       sortOptions: Array.isArray(parsed.sortOptions) ? parsed.sortOptions : [],

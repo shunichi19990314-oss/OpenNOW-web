@@ -12,6 +12,7 @@ import { fetchLcarsGraphQl } from "./lcarsGraphql";
 import {
   accountScopedGamesCacheKey,
   catalogBrowseCacheKey,
+  FEATURED_GAMES_CACHE_SCOPE,
   fetchPublicGames,
   loadAccountScopedFromCache,
   resolveAccountCacheId,
@@ -489,20 +490,56 @@ export async function fetchMainGames(
   return games;
 }
 
+/**
+ * The hero carousel's list: the cheapest request that can fill it.
+ *
+ * One MARQUEE panel fetch, capped at six titles, and **no**
+ * `enrichGamesWithMetadata` / `fetchPublicGames` step. Those are the expensive
+ * half of the full catalogue (a metadata query per 40 UUIDs, plus the public
+ * games list and a merge), and the hero does not use what they add — it shows
+ * a title, artwork, a logo and a store name, all of which are in the panel
+ * payload already.
+ */
+export async function fetchFeaturedGamesUncached(
+  token: string,
+  providerStreamingBaseUrl?: string,
+  proxyUrl?: string,
+): Promise<GameInfo[]> {
+  const vpcId = await getVpcId(token, providerStreamingBaseUrl, proxyUrl);
+  const payload = await fetchPanels(token, ["MARQUEE"], vpcId, undefined, proxyUrl);
+  return featuredGamesFromPanels(payload).slice(0, 6);
+}
+
 export async function fetchFeaturedGames(
   token: string,
   providerStreamingBaseUrl?: string,
   accountId?: string,
   proxyUrl?: string,
+  options?: { skipCache?: boolean },
 ): Promise<GameInfo[]> {
-  const cached = await loadAccountScopedFromCache<GameInfo[]>("featured", accountId, token, providerStreamingBaseUrl, proxyUrl);
-  if (cached) return cached.data;
+  const cached = await loadAccountScopedFromCache<GameInfo[]>(
+    FEATURED_GAMES_CACHE_SCOPE,
+    accountId,
+    token,
+    providerStreamingBaseUrl,
+    proxyUrl,
+  );
+  if (cached && !options?.skipCache) {
+    // Stale is fine here: the caller serves this immediately and refreshes in
+    // the background, so the visitor never waits for a hero that is minutes old
+    // to be replaced.
+    return cached.data;
+  }
 
-  const vpcId = await getVpcId(token, providerStreamingBaseUrl, proxyUrl);
-  const games = featuredGamesFromPanels(await fetchPanels(token, ["MARQUEE"], vpcId, undefined, proxyUrl)).slice(0, 6);
+  const games = await fetchFeaturedGamesUncached(token, providerStreamingBaseUrl, proxyUrl);
 
   if (!shouldBypassGamesCache(proxyUrl)) {
-    const cacheKey = accountScopedGamesCacheKey("featured", resolveAccountCacheId(accountId, token), providerStreamingBaseUrl, proxyUrl);
+    const cacheKey = accountScopedGamesCacheKey(
+      FEATURED_GAMES_CACHE_SCOPE,
+      resolveAccountCacheId(accountId, token),
+      providerStreamingBaseUrl,
+      proxyUrl,
+    );
     await cacheManager.saveToCache(cacheKey, games);
   }
   return games;

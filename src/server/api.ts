@@ -1,7 +1,7 @@
 import type { Express, NextFunction, Request, Response } from "express";
 
 import type { CatalogBrowseRequest, SessionAdReportRequest, SessionClaimRequest, SessionCreateRequest, SessionPollRequest, SessionStopRequest } from "@shared/gfn";
-import { browseCatalogUncached } from "./gfn/catalogBrowse";
+import { browseCatalogUncached, fetchFeaturedGames } from "./gfn/catalogBrowse";
 import { resolveLaunchAppId, resolveStoreUrl } from "./gfn/gameAppMapper";
 import { fetchLibraryGamesUncached, markGameOwned } from "./gfn/libraryGames";
 import { fetchPublicGamesUncached } from "./gfn/publicGames";
@@ -516,6 +516,31 @@ export function registerApi(app: Express): void {
     const auth = await state.requireAuth();
     const token = auth.tokens.idToken ?? auth.tokens.accessToken;
     const games = await fetchLibraryGamesUncached(token, auth.provider.streamingServiceUrl);
+    response.json({ games });
+  }));
+
+  /**
+   * The hero carousel, served before the catalogue rather than after it.
+   *
+   * The home page used to get its featured titles from `/api/catalog` — i.e.
+   * after the whole catalogue had been paged, enriched and merged — so the
+   * banner sat on its skeleton for as long as the slowest of those took, even
+   * though the grid below it was already drawn. This route returns the cached
+   * featured list immediately (stale is fine: it is one request ahead of the
+   * refresh below) and a cheap MARQUEE fetch otherwise.
+   */
+  app.get("/api/catalog/featured", asyncRoute(async (request, response) => {
+    const state = getSession(request, response);
+    const auth = await state.requireAuth();
+    const token = auth.tokens.idToken ?? auth.tokens.accessToken;
+    const games = await fetchFeaturedGames(
+      token,
+      auth.provider.streamingServiceUrl,
+      auth.user.userId,
+    );
+    // Short cache: the list changes rarely, and the client also keeps its own
+    // copy, so a stale minute is invisible.
+    response.setHeader("Cache-Control", "private, max-age=60");
     response.json({ games });
   }));
 

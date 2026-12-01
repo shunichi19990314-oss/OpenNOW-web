@@ -113,6 +113,14 @@ describe("HomePage hero placeholder", () => {
     expect(renderHome({ isHeroPending: false })).not.toContain("home-hero-skeleton");
   });
 
+  it("does not keep the skeleton up just because the grid is empty", () => {
+    // The condition used to include `games.length === 0`, so an empty grid held
+    // a hero skeleton on screen with nothing behind it while a request that had
+    // already failed or finished could never fill it.
+    const markup = renderHome({ isHeroPending: false, games: [] });
+    expect(markup).not.toContain("home-hero-skeleton");
+  });
+
   it("still renders without the new prop (older callers)", () => {
     expect(renderHome({})).not.toContain("home-hero-skeleton");
   });
