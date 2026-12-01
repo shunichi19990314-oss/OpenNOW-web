@@ -175,3 +175,31 @@ describe("probe behaviour under failure", () => {
     expect(source).toMatch(/hasServerReflexive\s*\?\s*webrtc\.hasUdp\s*:\s*"unknown"/);
   });
 });
+
+describe("a run that fails", () => {
+  const source = readFileSync(
+    new URL("./WifiDiagnosticsPage.tsx", import.meta.url),
+    "utf8",
+  );
+
+  it("releases the running flag in a finally block", () => {
+    // `runningRef` gates the start button. Without a `finally`, one thrown
+    // fetch would leave the page permanently disabled — on exactly the unstable
+    // links this page is for.
+    const run = source.slice(source.indexOf("const runDiagnostics = useCallback"));
+    const body = run.slice(0, run.indexOf("}, []);"));
+    expect(body).toContain("} finally {");
+    expect(body).toMatch(/finally \{\s*runningRef\.current = false;\s*\}/);
+    // No path may set it false outside the single guarded exit.
+    expect(body.match(/runningRef\.current = false/g)).toHaveLength(1);
+  });
+
+  it("keeps partial results and says the run did not finish", () => {
+    expect(source).toContain("failed: true");
+    expect(source).toContain('t("wifiDiagnostics.runFailed")');
+    // The notice reuses the page's own warning style, which must exist again.
+    const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+    expect(css).toContain(".wifi-notice {");
+    expect(css).toContain(".wifi-notice svg {");
+  });
+});

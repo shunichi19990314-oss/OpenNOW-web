@@ -203,6 +203,26 @@ function releaseStreamSlot(clientKey: string): void {
   streamActiveByClient.set(clientKey, active - 1);
 }
 
+/**
+ * Wait until the socket drains, or until it closes.
+ *
+ * A one-shot listener per back-pressure event leaks listeners: a slow client
+ * can hit thousands of these on a single response, which is what produced
+ * `MaxListenersExceededWarning: 11 close listeners added to [ServerResponse]`.
+ * Both listeners are removed by whichever one fires.
+ */
+function waitForDrain(response: Response): Promise<void> {
+  return new Promise<void>((resolve) => {
+    const done = (): void => {
+      response.off("drain", done);
+      response.off("close", done);
+      resolve();
+    };
+    response.once("drain", done);
+    response.once("close", done);
+  });
+}
+
 function sleepMs(ms: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, ms);
@@ -289,10 +309,7 @@ export function registerApi(app: Express): void {
       const slice = remaining >= chunk.length ? chunk : chunk.subarray(0, remaining);
       remaining -= slice.length;
       if (!response.write(slice)) {
-        await new Promise<void>((resolve) => {
-          response.once("drain", resolve);
-          response.once("close", resolve);
-        });
+        await waitForDrain(response);
       }
     }
     if (request.aborted || response.destroyed) {
@@ -347,8 +364,11 @@ export function registerApi(app: Express): void {
       let chargedBytes = 0;
 
       while (written < SPEED_TEST_STREAM_MAX_BYTES && !response.writableEnded && !response.destroyed) {
-        // Charge the budget a MiB at a time so the 429 can still be a clean
-        // response when a caller ignores its own abort.
+        // Charge the budget a MiB at a time, for bytes actually written. The
+        // refusal cannot be a status code here — the headers went out with the
+        // first chunk — so a caller that has spent its budget is cut off by
+        // hanging up. Rejecting *before* the stream starts (below) is the case
+        // that still gets a clean 429.
         if (written - chargedBytes >= STREAM_BUDGET_ACCOUNTING_STEP_BYTES) {
           const step = written - chargedBytes;
           chargedBytes = written;
@@ -362,10 +382,7 @@ export function registerApi(app: Express): void {
 
         written += chunk.length;
         if (!response.write(chunk)) {
-          await new Promise<void>((resolve) => {
-            response.once("drain", resolve);
-            response.once("close", resolve);
-          });
+          await waitForDrain(response);
         }
         // The client aborting is the normal end of a probe, not an error.
         if (request.aborted || response.destroyed) return;

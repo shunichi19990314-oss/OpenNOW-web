@@ -1879,6 +1879,7 @@
       "router": "Enable QoS / SQM (Smart Queue Management) on the router. It is the single biggest fix for bufferbloat.",
       "wired": "Connect the PC to the router with a LAN cable. Removing Wi-Fi usually removes the latency variation entirely.",
       "band": "Join the 5 GHz or 6 GHz band and test near the router. 2.4 GHz is crowded and caps the link rate."
-    }
+    },
+    "runFailed": "The run could not finish (a probe failed part-way). The values shown are what was measured before that; try again."
   }
 }

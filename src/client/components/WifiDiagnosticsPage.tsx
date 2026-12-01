@@ -103,6 +103,8 @@ interface MeasurementState {
   accessPoint: AccessPointSnapshot | null;
   /** `null` = not measured; `"unknown"` = WebRTC gave no usable signal. */
   udpAvailable: boolean | "unknown" | null;
+  /** Set when the run itself failed, so the page can say so and offer a retry. */
+  failed: boolean;
   /**
    * True when the saturation window was not fully loaded, so the throughput
    * figure is a floor rather than a measurement of the link.
@@ -117,6 +119,7 @@ const EMPTY_MEASUREMENT: MeasurementState = {
   accessPoint: null,
   udpAvailable: null,
   throttled: false,
+  failed: false,
 };
 
 function sleep(ms: number): Promise<void> {
@@ -430,25 +433,33 @@ export function WifiDiagnosticsPage({ onOpenStreamSettings }: WifiDiagnosticsPag
     setCopied(false);
     // The band, channel and link rate are not exposed to web pages at all, so
     // the access-point panel says "unavailable" instead of guessing.
-    setMeasurement({ ...EMPTY_MEASUREMENT, network: readNetworkSnapshot(), accessPoint: null });
+    setMeasurement({
+      ...EMPTY_MEASUREMENT,
+      network: readNetworkSnapshot(),
+      accessPoint: null,
+    });
     const shouldStop = (): boolean => abortRef.current;
 
-    // 1. Idle latency first: once anything saturates the link, a "baseline"
-    //    measurement is no longer a baseline.
-    setPhase("idleLatency");
-    const idleSamples = await measureLatencySeries(IDLE_LATENCY_SAMPLES, shouldStop, signal);
-    if (shouldStop()) {
-      runningRef.current = false;
-      setPhase("idle");
-      return;
-    }
+    // The whole run is wrapped: a thrown fetch (or anything unexpected in the
+    // probes) must still release `runningRef`, otherwise the start button stays
+    // disabled for the life of the page. This page exists for unstable links,
+    // where a mid-run failure is the normal case rather than an exotic one.
+    try {
+      // 1. Idle latency first: once anything saturates the link, a "baseline"
+      //    measurement is no longer a baseline.
+      setPhase("idleLatency");
+      const idleSamples = await measureLatencySeries(IDLE_LATENCY_SAMPLES, shouldStop, signal);
+      if (shouldStop()) {
+        setPhase("idle");
+        return;
+      }
 
     // 2. Saturate the link for a fixed window, counting bytes per window (the
     //    throughput distribution) and probing latency on top of the load (the
     //    bufferbloat figure). This is the measurement a speed test cannot make.
-    setPhase("saturate");
-    const saturated = await measureUnderSaturation(shouldStop, signal);
-    setMeasurement((current) => ({
+      setPhase("saturate");
+      const saturated = await measureUnderSaturation(shouldStop, signal);
+      setMeasurement((current) => ({
       ...current,
       // The loaded samples only describe the queue if bytes were still flowing
       // while they were taken. Otherwise treat the queue as unmeasured.
@@ -460,29 +471,35 @@ export function WifiDiagnosticsPage({ onOpenStreamSettings }: WifiDiagnosticsPag
       // Less than three quarters of the window with a stream open means the
       // server was not actually saturating the link (budget, refusal, a failing
       // probe): the rate below is then a floor, not the line's speed.
-      throttled: saturated.coveredMs < SATURATION_WINDOW_MS * 0.75,
-    }));
+        throttled: saturated.coveredMs < SATURATION_WINDOW_MS * 0.75,
+      }));
 
-    // 3. UDP egress. A stream cannot recover on a TCP-only path.
-    setPhase("webrtc");
-    const webrtc = await runWebRtcTest();
-    if (shouldStop()) {
-      runningRef.current = false;
+      // 3. UDP egress. A stream cannot recover on a TCP-only path.
+      setPhase("webrtc");
+      const webrtc = await runWebRtcTest();
+      if (shouldStop()) {
+        setPhase("idle");
+        return;
+      }
+      setMeasurement((current) => ({
+        ...current,
+        // A host candidate only proves the local stack can produce UDP.
+        // Outbound UDP is proven by a server-reflexive candidate, which needs a
+        // STUN response — without one, "blocked" would be a guess.
+        udpAvailable: webrtc.hasServerReflexive
+          ? webrtc.hasUdp
+          : "unknown",
+      }));
+
+      setPhase("done");
+    } catch {
+      // Partial results are kept: whatever was measured is still worth showing,
+      // and the notice says which part is missing.
+      setMeasurement((current) => ({ ...current, failed: true }));
       setPhase("idle");
-      return;
+    } finally {
+      runningRef.current = false;
     }
-    setMeasurement((current) => ({
-      ...current,
-      // A host candidate only proves the local stack can produce UDP. Outbound
-      // UDP is proven by a server-reflexive candidate, which requires a STUN
-      // response — without one, "blocked" would be a guess.
-      udpAvailable: webrtc.hasServerReflexive
-        ? webrtc.hasUdp
-        : "unknown",
-    }));
-
-    setPhase("done");
-    runningRef.current = false;
   }, []);
 
   const copyReport = useCallback(async () => {
@@ -629,6 +646,13 @@ export function WifiDiagnosticsPage({ onOpenStreamSettings }: WifiDiagnosticsPag
           </span>
         </article>
       </section>
+
+      {measurement.failed && (
+        <p className="wifi-notice wifi-notice--warn">
+          <TriangleAlert size={15} aria-hidden="true" />
+          {t("wifiDiagnostics.runFailed")}
+        </p>
+      )}
 
       {(ceilingNotice || measurement.throttled) && (
         <p className="wifi-panel-hint">
