@@ -83,9 +83,16 @@ export interface ThroughputSummary {
 
 export interface LatencySummary {
   idleMs: number;
-  loadedMs: number;
-  /** Added latency under load — the bufferbloat number. */
-  bufferbloatMs: number;
+  /**
+   * Latency under load, or null when no loaded probe succeeded.
+   *
+   * Null rather than a copy of the idle value: "we could not measure the queue"
+   * and "the queue is empty" are different findings, and only one of them means
+   * the link is fine.
+   */
+  loadedMs: number | null;
+  /** Added latency under load — the bufferbloat number, null when unmeasured. */
+  bufferbloatMs: number | null;
   /** Spread of the idle samples (max − median), the jitter estimate. */
   jitterMs: number;
   idleSamples: number;
@@ -171,10 +178,11 @@ export function summarizeLatency(
   const worst = percentile(idleSamples, 0.95);
   return {
     idleMs: round1(idle),
-    // Without a loaded measurement there is no bufferbloat figure; report the
-    // idle number so the panel never shows a fabricated zero.
-    loadedMs: loaded === null ? round1(idle) : round1(loaded),
-    bufferbloatMs: loaded === null ? 0 : round1(Math.max(0, loaded - idle)),
+    // Without a loaded measurement there is no bufferbloat figure at all:
+    // carrying a 0 here would grade as "excellent queue" on a link whose queue
+    // was never observed.
+    loadedMs: loaded === null ? null : round1(loaded),
+    bufferbloatMs: loaded === null ? null : round1(Math.max(0, loaded - idle)),
     jitterMs: spread !== null && worst !== null ? round1(Math.max(0, worst - spread)) : 0,
     idleSamples: idleSamples.filter((value) => Number.isFinite(value)).length,
     loadedSamples: loadedSamples.filter((value) => Number.isFinite(value)).length,
@@ -249,7 +257,11 @@ export function gradeTranslationKey(grade: WifiGrade): string {
 export function suggestBitrateMbps(throughput: ThroughputSummary | null): number {
   if (!throughput) return 0;
   const budget = throughput.medianMbps * BITRATE_HEADROOM;
-  const clamped = Math.min(MAX_SUGGESTED_BITRATE, Math.max(MIN_SUGGESTED_BITRATE, budget));
+  // A link slower than the playable floor gets no ceiling at all: recommending
+  // `MIN_SUGGESTED_BITRATE` here would present a value *above* the measured
+  // capacity as safe, which is the opposite of what the figure is for.
+  if (budget < MIN_SUGGESTED_BITRATE) return 0;
+  const clamped = Math.min(MAX_SUGGESTED_BITRATE, budget);
   return Math.round(clamped / 5) * 5;
 }
 
@@ -258,8 +270,11 @@ export interface DiagnoseWifiInput {
   latency: LatencySummary | null;
   accessPoint?: AccessPointSnapshot | null;
   network?: NetworkInformationSnapshot | null;
-  /** True when the WebRTC probe proved UDP egress works. */
-  udpAvailable?: boolean | null;
+  /**
+   * True when the WebRTC probe proved UDP egress works, false when it proved it
+   * does not, `"unknown"` when the browser gave no reachability signal.
+   */
+  udpAvailable?: boolean | "unknown" | null;
 }
 
 /**
@@ -293,11 +308,24 @@ export function diagnoseWifi(input: DiagnoseWifiInput): WifiVerdict {
   // Only reported when it is actually a problem: an "excellent" badge for a
   // healthy queue is noise next to the finding that matters, and with nothing
   // else wrong the panel ends on the plain "healthy" line below.
-  if (latency && latency.loadedSamples > 0 && latency.bufferbloatMs >= 30) {
-    if (latency.bufferbloatMs >= 60) bottleneck = "bufferbloat";
+  const bufferbloatMs = latency?.bufferbloatMs ?? null;
+  if (latency && bufferbloatMs === null) {
+    // The queue was never observed while loaded. Say so, and do not let the
+    // overall badge read "excellent" on a measurement that never happened —
+    // but do not invent a failing grade either, so the badge stops at "fair"
+    // and the finding, not the colour, carries the message.
+    findings.push({ key: "wifiDiagnostics.findings.bufferbloatUnknown" });
+    grade = worseGrade(grade, "c");
+  } else if (
+    latency &&
+    bufferbloatMs !== null &&
+    latency.loadedMs !== null &&
+    bufferbloatMs >= 30
+  ) {
+    if (bufferbloatMs >= 60) bottleneck = "bufferbloat";
     findings.push({
-      key: `wifiDiagnostics.findings.${bufferbloatFindingKey(latency.bufferbloatMs)}`,
-      values: { idle: latency.idleMs, loaded: latency.loadedMs, increase: latency.bufferbloatMs },
+      key: `wifiDiagnostics.findings.${bufferbloatFindingKey(bufferbloatMs)}`,
+      values: { idle: latency.idleMs, loaded: latency.loadedMs, increase: bufferbloatMs },
     });
   }
 
@@ -419,7 +447,7 @@ export function formatWifiReport(input: {
   network?: NetworkInformationSnapshot | null;
   device: WifiDeviceSnapshot;
   verdict: WifiVerdict;
-  udpAvailable?: boolean | null;
+  udpAvailable?: boolean | "unknown" | null;
   userAgent?: string;
 }): string {
   const lines: string[] = ["OpenNOW Wi-Fi 診断"];
@@ -433,7 +461,9 @@ export function formatWifiReport(input: {
   }
   if (latency) {
     lines.push(
-      `遅延: アイドル ${latency.idleMs} ms / 負荷時 ${latency.loadedMs} ms (増加 ${latency.bufferbloatMs} ms) / ジッター ${latency.jitterMs} ms`,
+      latency.bufferbloatMs === null || latency.loadedMs === null
+        ? `遅延: アイドル ${latency.idleMs} ms / 負荷時 未計測 / ジッター ${latency.jitterMs} ms`
+        : `遅延: アイドル ${latency.idleMs} ms / 負荷時 ${latency.loadedMs} ms (増加 ${latency.bufferbloatMs} ms) / ジッター ${latency.jitterMs} ms`,
     );
   } else {
     lines.push("遅延: 未計測");

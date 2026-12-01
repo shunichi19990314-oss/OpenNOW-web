@@ -1811,7 +1811,10 @@
       "jitter": "Latency variation",
       "jitterDetail": "from {{count}} probes",
       "bufferbloat": "Bufferbloat",
-      "notMeasured": "Not measured"
+      "notMeasured": "Not measured",
+      "loadedUnmeasured": "Latency under load could not be measured",
+      "throughputCeiling": "This probe uses three streams capped at about 100 Mbps each, so it cannot measure more than that. Your line may be faster; the line speed itself does not change the verdict on this page.",
+      "throttled": "This run could not keep the link busy (server-side measurement budget, or a failed download), so the speed shown is a lower bound. Wait a moment and run the diagnostics again."
     },
     "grade": {
       "a": "Excellent",
@@ -1858,7 +1861,8 @@
       "udpOk": "Available",
       "udpBlocked": "Blocked",
       "unavailable": "Not available",
-      "hint": "Browsers do not expose the Wi-Fi band, channel or link rate to a page. Check those in the router's admin screen; what appears here is only what the browser publishes as an estimate."
+      "hint": "Browsers do not expose the Wi-Fi band, channel or link rate to a page. Check those in the router's admin screen; what appears here is only what the browser publishes as an estimate.",
+      "udpUnknown": "Undetermined (no STUN response)"
     },
     "requirements": {
       "title": "What this app asks of the link",
