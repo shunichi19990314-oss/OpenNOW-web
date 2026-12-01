@@ -93,7 +93,10 @@ export interface CatalogData {
   hydrateCatalogSnapshot: (session: AuthSession, proxyUrl?: string) => string | null;
   loadSessionRuntimeData: (
     session: AuthSession,
-    options?: { background?: boolean; proxyUrl?: string },
+    options?: {
+      background?: boolean;
+      proxyUrl?: string;
+    },
   ) => Promise<void>;
   clearSessionCatalog: (mode: CatalogClearMode, options?: ClearSessionCatalogOptions) => void;
   loadGames: (targetSource: "main" | "library", options?: { background?: boolean }) => Promise<void>;
@@ -115,6 +118,13 @@ export function useCatalogData({
 }: UseCatalogDataInput): CatalogData {
   const [games, setGames] = useState<GameInfo[]>([]);
   const [featuredGames, setFeaturedGames] = useState<GameInfo[]>([]);
+  /** Latest featured list, readable from callbacks that must not re-subscribe. */
+  const latestFeaturedGamesRef = useRef<GameInfo[]>([]);
+  const applyFeaturedGames = useCallback((next: GameInfo[]): void => {
+    latestFeaturedGamesRef.current = next;
+    setFeaturedGames(next);
+  }, []);
+
   /**
    * True while the featured/hero request is still in flight.
    *
@@ -200,6 +210,9 @@ export function useCatalogData({
       streamingBaseUrl: session.provider.streamingServiceUrl,
       queryKey,
       games: catalogResult.games,
+      // The hero is part of "what this page looked like last time", so a return
+      // visit paints it from disk instead of waiting for the network.
+      featuredGames: latestFeaturedGamesRef.current,
       libraryGames: library,
       filterGroups: catalogResult.filterGroups,
       sortOptions: catalogResult.sortOptions,
@@ -209,6 +222,14 @@ export function useCatalogData({
     });
   }, []);
 
+  /**
+   * Restores the previous visit's catalogue as the first paint.
+   *
+   * Returns the query key it hydrated (or null) **and** whether the hero came
+   * with it. The caller needs the second bit: with a remembered hero the page
+   * has something to show at once, without one it must still ask for the hero
+   * before waiting on the catalogue.
+   */
   const hydrateCatalogSnapshot = useCallback((session: AuthSession, proxyUrl: string | undefined = activeSessionProxyUrl): string | null => {
     if (hasSessionProxyCredentials(proxyUrl)) {
       clearCatalogSnapshot();
@@ -227,6 +248,12 @@ export function useCatalogData({
 
     setGames(snapshot.games);
     setLibraryGames(snapshot.libraryGames);
+    const rememberedFeatured = Array.isArray(snapshot.featuredGames) ? snapshot.featuredGames : [];
+    if (rememberedFeatured.length > 0) {
+      // Shown immediately so the hero is not a skeleton on a return visit; the
+      // background load below replaces it with the current list.
+      applyFeaturedGames(rememberedFeatured);
+    }
     setCatalogFilterGroups(snapshot.filterGroups);
     setCatalogSortOptions(snapshot.sortOptions);
     setCatalogTotalCount(snapshot.totalCount);
@@ -331,6 +358,12 @@ export function useCatalogData({
       if (isCurrentLoad() && !background) setIsLoadingLibrary(false);
     });
 
+    // The hero is requested first and on its own route (`/api/catalog/featured`),
+    // which is one cheap panel fetch. It used to be a slice of the catalogue
+    // response, so the banner could not appear until the whole catalogue had
+    // been paged and enriched — the reported "バーが出るまで時間がかかる".
+    // `forceFeatured` covers the case where a remembered catalogue is painted
+    // but no remembered hero came with it.
     setIsLoadingFeaturedGames(true);
     void window.openNow.fetchFeaturedGames({
       token,
@@ -338,10 +371,10 @@ export function useCatalogData({
       providerStreamingBaseUrl: streamingBaseUrl,
       proxyUrl,
     }).then((featured) => {
-      if (isCurrentLoad()) setFeaturedGames(featured);
+      if (isCurrentLoad()) applyFeaturedGames(featured);
     }).catch((error) => {
       console.warn("Featured games load failed:", error);
-      if (isCurrentLoad()) setFeaturedGames([]);
+      if (isCurrentLoad()) applyFeaturedGames([]);
     }).finally(() => {
       // Always clear: a background reload must not leave the skeleton up.
       if (isCurrentLoad()) setIsLoadingFeaturedGames(false);
@@ -379,7 +412,7 @@ export function useCatalogData({
 
     setRegions([]);
     if (options?.clearFeatured) {
-      setFeaturedGames([]);
+      applyFeaturedGames([]);
     }
   }, [resetStorePanels]);
 
@@ -432,7 +465,7 @@ export function useCatalogData({
         applyCatalogBrowseResult(catalogResult);
         if (featuredGames.length === 0) {
           void window.openNow.fetchFeaturedGames({ token, userId, providerStreamingBaseUrl: baseUrl, proxyUrl }).then((featured) => {
-            if (loadId === catalogLoadIdRef.current && featured.length > 0) setFeaturedGames(featured);
+            if (loadId === catalogLoadIdRef.current && featured.length > 0) applyFeaturedGames(featured);
           }).catch((error) => {
             console.warn("Featured games refresh failed:", error);
           });
@@ -531,7 +564,7 @@ export function useCatalogData({
 
       setVariantByGameId((previous) => ({ ...previous, [game.id]: variantId }));
       setGames((previous) => markGameOwnedInList(previous, game, variantId));
-      setFeaturedGames((previous) => markGameOwnedInList(previous, game, variantId));
+      applyFeaturedGames(markGameOwnedInList(latestFeaturedGamesRef.current, game, variantId));
       setLibraryGames((previous) => upsertMarkedOwnedLibraryGame(previous, game, variantId));
       setStorePanels((previous) => markGameOwnedInPanels(previous, game, variantId));
       setCatalogActionNotice({ tone: "success", text: t("games.markOwned.success", { title: game.title }) });

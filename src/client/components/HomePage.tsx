@@ -653,9 +653,15 @@ export const HomePage = memo(function HomePage({
 
   const showHero = browsingCatalog && heroSlides.length > 0;
   // Reserve the hero's box while its data is still loading so the rows below
-  // do not jump down when it appears. Once loading finishes with no slides
-  // (no featured games, nothing played yet) the placeholder disappears.
-  const showHeroPlaceholder = browsingCatalog && !showHero && (isHeroPending || games.length === 0);
+  // do not jump down when it appears.
+  //
+  // Only while something is *actually* pending. It used to also show whenever
+  // `games.length === 0`, which kept a skeleton up for as long as the catalogue
+  // was empty — including the case where the grid was already painted from a
+  // remembered snapshot and only the hero request was still in flight. That is
+  // the reported "上のゲームの表示バーが表示されるまでに時間がかかる": a
+  // skeleton with nothing behind it.
+  const showHeroPlaceholder = browsingCatalog && !showHero && isHeroPending;
   const [heroIndex, setHeroIndex] = useState(0);
   const [heroPaused, setHeroPaused] = useState(false);
   const safeHeroIndex = showHero ? heroIndex % heroSlides.length : 0;

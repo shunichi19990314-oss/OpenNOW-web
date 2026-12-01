@@ -268,7 +268,11 @@ export function useAuthSession({
 
         if (persistedSession) {
           const hydrated = hydrateCatalogSnapshot(persistedSession, loadedSessionProxyUrl);
-          void loadSessionRuntimeData(persistedSession, { background: hydrated !== null, proxyUrl: loadedSessionProxyUrl });
+          void loadSessionRuntimeData(persistedSession, {
+            // A remembered catalogue is already painted; the load refreshes it.
+            background: hydrated !== null,
+            proxyUrl: loadedSessionProxyUrl,
+          });
         } else {
           clearSessionCatalog("no-session");
         }

@@ -612,7 +612,10 @@ export function App(): JSX.Element {
 
   type CatalogOps = {
     hydrateCatalogSnapshot: (session: AuthSession, proxyUrl?: string) => string | null;
-    loadSessionRuntimeData: (session: AuthSession, options?: { background?: boolean; proxyUrl?: string }) => Promise<void>;
+    loadSessionRuntimeData: (session: AuthSession, options?: {
+      background?: boolean;
+      proxyUrl?: string;
+    }) => Promise<void>;
     clearSessionCatalog: (mode: "logout" | "no-session", options?: { clearFeatured?: boolean }) => void;
     resetStorePanels: () => void;
     setVariantByGameId: (value: Record<string, string> | ((prev: Record<string, string>) => Record<string, string>)) => void;

@@ -49,6 +49,58 @@ export function resolveAccountCacheId(accountId: string | undefined, token: stri
   return accountId?.trim() || token;
 }
 
+/**
+ * A games list that is known to arrive before the rest of the home page.
+ *
+ * Three tiers, in the order the client asks for them:
+ *  - `remembered` — this account's list from the previous visit (the on-disk
+ *    cache), shown immediately while the other two refresh;
+ *  - `featured` — a cheap request: the store's MARQUEE panel, no metadata
+ *    enrichment, no paging, no public-game merge. This is the hero carousel,
+ *    and it is the first thing a visitor sees;
+ *  - `full` — the complete catalogue (paging + enrichment + public merge),
+ *    which is what the grid needs and what `/api/catalog` returns.
+ *
+ * Split out because they used to be one call: the hero could not appear until
+ * the whole catalogue had been paged and enriched, which is the slowest part.
+ */
+export const FEATURED_GAMES_CACHE_SCOPE = "featured";
+
+/**
+ * How long a cached featured list may be served before it is refreshed.
+ *
+ * The store's featured titles change a few times a month, and the daily refresh
+ * below covers that; this shorter window exists so a visitor who leaves the tab
+ * open for hours comes back to the current hero rather than yesterday's.
+ */
+export const FEATURED_GAMES_CACHE_TTL_MS = 30 * 60 * 1000;
+
+/** Longest a remembered list may be used as the page's first paint. */
+export const REMEMBERED_GAMES_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Stale-while-revalidate for the hero.
+ *
+ * The route serves the cached list immediately and refreshes it in the
+ * background when the entry is older than
+ * {@link FEATURED_GAMES_CACHE_TTL_MS}. This module deliberately does not
+ * implement that: the caller decides, so the refresh cannot pin a request open.
+ */
+export function isFeaturedCacheStale(cachedAtMs: number | null, nowMs: number = Date.now()): boolean {
+  if (cachedAtMs === null || !Number.isFinite(cachedAtMs) || cachedAtMs <= 0) return true;
+  return nowMs - cachedAtMs > FEATURED_GAMES_CACHE_TTL_MS;
+}
+
+/**
+ * Whether a remembered catalogue snapshot is recent enough to show as the first
+ * paint. Older than this and the visitor would be looking at a stale store while
+ * the network catches up, which is worse than a skeleton.
+ */
+export function isRememberedSnapshotUsable(savedAtMs: number | null, nowMs: number = Date.now()): boolean {
+  if (savedAtMs === null || !Number.isFinite(savedAtMs) || savedAtMs <= 0) return false;
+  return nowMs - savedAtMs <= REMEMBERED_GAMES_MAX_AGE_MS;
+}
+
 export async function loadAccountScopedFromCache<T>(
   scope: string,
   accountId: string | undefined,
