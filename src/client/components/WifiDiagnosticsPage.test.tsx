@@ -110,3 +110,68 @@ describe("Wi-Fi diagnostics wiring", () => {
     expect(locale.wifiDiagnostics.title).toBeTruthy();
   });
 });
+
+describe("probe behaviour under failure", () => {
+  const source = readFileSync(
+    new URL("./WifiDiagnosticsPage.tsx", import.meta.url),
+    "utf8",
+  );
+
+  it("reads the Network Information field the API actually exposes", () => {
+    // `navigator.connection.downlink` is the real field (Mbps). Reading
+    // `downlinkMbps` off the raw object made the estimate look unavailable.
+    expect(source).toContain("connection.downlink === \"number\"");
+    expect(source).not.toContain("connection.downlinkMbps");
+  });
+
+  it("gives every latency probe a timeout and the run's abort signal", () => {
+    // A stalled probe must not hang the run before the saturation streams are
+    // aborted, and navigating away must cancel the fetch itself.
+    expect(source).toContain("PROBE_TIMEOUT_MS");
+    expect(source).toContain("timeout.abort()");
+    expect(source).toMatch(/signal:\s*timeout\.signal/);
+    expect(source).toContain("runControllerRef.current?.abort()");
+  });
+
+  it("reopens the saturation streams so the window stays loaded", () => {
+    // On a fast link the server's per-response cap is reached in seconds; a run
+    // that let the streams finish would probe an idle link and call it loaded.
+    expect(source).toContain("holdStreams");
+    expect(source).toMatch(/while \(!shouldStop\(\)[\s\S]{0,120}deadline\)/);
+    expect(source).toContain("saturatedDuringProbes");
+  });
+
+  it("counts a zero-byte window as a stall instead of dropping it", () => {
+    expect(source).toContain("mbps >= 0");
+    expect(source).not.toContain("mbps > 0) windows.push");
+  });
+
+  it("admits when the probe's own pacing capped the throughput figure", () => {
+    // A link faster than the probe measures the probe. Printing "300 Mbps" as if
+    // it were the line's speed would be wrong; the page shows "≥" and says why.
+    expect(source).toContain("isCeilingLimited");
+    expect(source).toContain("diagnosticsThroughputCeilingMbps");
+    expect(source).toContain('t("wifiDiagnostics.metrics.throughputCeiling"');
+  });
+
+  it("reports a throttled window as a lower bound, not as the link's speed", () => {
+    // When the server cannot keep three streams open (budget, refusal), the
+    // rate measured is what the throttle allowed — reporting it as the line's
+    // speed would understate the bufferbloat the run is looking for.
+    expect(source).toContain("coveredMs");
+    expect(source).toContain("throttled: saturated.coveredMs < SATURATION_WINDOW_MS * 0.75");
+    expect(source).toContain('t("wifiDiagnostics.metrics.throttled")');
+  });
+
+  it("does not hot-loop reconnects when a stream ends immediately", () => {
+    // Reopening a refused stream in a tight loop would make the diagnostics run
+    // the source of the load it is trying to measure.
+    expect(source).toContain("if (performance.now() - openedAt < 500)");
+    expect(source).toContain("await sleep(250);");
+  });
+
+  it("only reports UDP as blocked when reachability was actually proven", () => {
+    expect(source).toContain("webrtc.hasServerReflexive");
+    expect(source).toMatch(/hasServerReflexive\s*\?\s*webrtc\.hasUdp\s*:\s*"unknown"/);
+  });
+});

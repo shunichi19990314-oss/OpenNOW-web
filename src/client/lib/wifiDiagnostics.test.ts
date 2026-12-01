@@ -53,14 +53,13 @@ describe("wi-fi summaries", () => {
     expect(summary?.bufferbloatMs).toBe(306.5);
   });
 
-  it("reports no bufferbloat figure when nothing was measured under load", () => {
-    // A missing measurement must not read as a perfect 0 ms increase; the
-    // loaded value falls back to the idle one and the panel is told so by the
-    // sample count.
+  it("leaves the bufferbloat figure null when nothing was measured under load", () => {
+    // A missing measurement must not read as a perfect 0 ms increase: `0` would
+    // grade as an excellent queue on a link whose queue was never observed.
     const summary = summarizeLatency([6, 6], []);
     expect(summary?.loadedSamples).toBe(0);
-    expect(summary?.bufferbloatMs).toBe(0);
-    expect(summary?.loadedMs).toBe(6);
+    expect(summary?.bufferbloatMs).toBeNull();
+    expect(summary?.loadedMs).toBeNull();
   });
 
   it("estimates jitter from the spread of the idle samples", () => {
@@ -131,8 +130,10 @@ describe("wi-fi verdict", () => {
     });
     expect(verdict.bottleneck).toBe("throughput");
     expect(verdict.findings.some((finding) => finding.key === "wifiDiagnostics.findings.throughputLow")).toBe(true);
-    // 12 Mbps median → 6 Mbps of headroom, floored to the playable minimum.
-    expect(verdict.suggestedBitrateMbps).toBe(10);
+    // 17 Mbps median → 8.5 Mbps of headroom, below the playable floor: there is
+    // no ceiling that is both safe and playable, so none is suggested rather
+    // than recommending 10 Mbps on a link that measured 17.
+    expect(verdict.suggestedBitrateMbps).toBe(0);
   });
 
   it("flags a healthy link instead of showing an empty panel", () => {
@@ -182,7 +183,10 @@ describe("wi-fi verdict", () => {
 describe("wi-fi advice inputs", () => {
   it("suggests half the median, rounded to 5 Mbps and bounded", () => {
     expect(suggestBitrateMbps({ medianMbps: 260, minMbps: 200, maxMbps: 300, variabilityPct: 20, samples: 4 })).toBe(40);
-    expect(suggestBitrateMbps({ medianMbps: 16, minMbps: 10, maxMbps: 20, variabilityPct: 30, samples: 4 })).toBe(10);
+    // 16 Mbps → 8 Mbps of headroom, under the floor, so no safe ceiling exists.
+    expect(suggestBitrateMbps({ medianMbps: 16, minMbps: 10, maxMbps: 20, variabilityPct: 30, samples: 4 })).toBe(0);
+    // 24 Mbps → 12 Mbps, the first median that yields a playable ceiling.
+    expect(suggestBitrateMbps({ medianMbps: 24, minMbps: 20, maxMbps: 26, variabilityPct: 20, samples: 4 })).toBe(10);
     expect(suggestBitrateMbps({ medianMbps: 900, minMbps: 700, maxMbps: 950, variabilityPct: 10, samples: 4 })).toBe(40);
     expect(suggestBitrateMbps(null)).toBe(0);
   });
@@ -243,5 +247,64 @@ describe("wi-fi report", () => {
     expect(report).toContain("スループット: 未計測");
     expect(report).toContain("遅延: 未計測");
     expect(report).not.toContain("推奨ビットレート");
+  });
+});
+
+describe("unmeasured and unsafe cases", () => {
+  it("does not grade an unmeasured queue as healthy", () => {
+    // Idle probes succeeded, every loaded probe failed. Reporting grade "a"
+    // here (or a 0 ms increase) would tell the visitor their queue is fine
+    // based on nothing.
+    const verdict = diagnoseWifi({
+      throughput: summarizeThroughput([300, 310, 290]),
+      latency: summarizeLatency([6, 6, 7], []),
+      udpAvailable: true,
+    });
+    expect(verdict.grade).not.toBe("a");
+    expect(verdict.bottleneck).toBe("none");
+    expect(verdict.findings[0].key).toBe("wifiDiagnostics.findings.bufferbloatUnknown");
+    // The healthy confirmation must not appear alongside "not measured".
+    expect(verdict.findings.map((finding) => finding.key)).not.toContain("wifiDiagnostics.findings.healthy");
+  });
+
+  it("never suggests a ceiling above what was measured", () => {
+    // 6 Mbps median: half is 3 Mbps. The old floor of 10 Mbps recommended a
+    // bitrate 66% above the measured capacity and called it safe.
+    const verdict = diagnoseWifi({
+      throughput: summarizeThroughput([6, 5, 7]),
+      latency: summarizeLatency([40, 42], [60, 62]),
+    });
+    expect(verdict.suggestedBitrateMbps).toBe(0);
+    expect(verdict.bottleneck).toBe("throughput");
+  });
+
+  it("treats an unknown UDP verdict as unmeasured, not as blocked", () => {
+    const known = diagnoseWifi({
+      throughput: summarizeThroughput([300, 310]),
+      latency: summarizeLatency([5, 6], [8, 9]),
+      udpAvailable: "unknown",
+    });
+    expect(known.findings.map((finding) => finding.key)).not.toContain("wifiDiagnostics.findings.noUdp");
+    // A proven block still counts, and still caps the grade.
+    const blocked = diagnoseWifi({
+      throughput: summarizeThroughput([300, 310]),
+      latency: summarizeLatency([5, 6], [8, 9]),
+      udpAvailable: false,
+    });
+    expect(blocked.findings.map((finding) => finding.key)).toContain("wifiDiagnostics.findings.noUdp");
+    expect(worseGrade(blocked.grade, "d")).toBe(blocked.grade);
+  });
+
+  it("prints 未計測 instead of a fabricated loaded latency in the report", () => {
+    const report = formatWifiReport({
+      throughput: summarizeThroughput([260, 255]),
+      latency: summarizeLatency([6, 6], []),
+      accessPoint: null,
+      network: null,
+      device: { viewportWidth: 1920, viewportHeight: 1080, devicePixelRatio: 1 },
+      verdict: diagnoseWifi({ throughput: summarizeThroughput([260, 255]), latency: summarizeLatency([6, 6], []) }),
+    });
+    expect(report).toContain("負荷時 未計測");
+    expect(report).not.toContain("増加 0 ms");
   });
 });

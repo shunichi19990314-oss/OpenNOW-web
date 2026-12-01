@@ -9,7 +9,7 @@ import { claimSession, createSession, getActiveSessions, pollSession, reportSess
 import { isTrustedCloudMatchBase, normalizeCloudMatchBaseUrl } from "./gfn/cloudmatchTransport";
 import { fetchSubscription } from "./gfn/subscription";
 import { getLoginProviders } from "./webAuth";
-import { getSession } from "./sessionStore";
+import { getExistingSession, getSession } from "./sessionStore";
 import {
   AiPlayerError,
   describeAiPlayerStatus,
@@ -17,6 +17,7 @@ import {
   requestAiPlayerDecision,
 } from "./aiPlayer";
 import { AI_PLAYER_SUGGESTED_MODELS } from "@shared/aiPlayer";
+import { SPEED_TEST_STREAM } from "@shared/speedTestStream";
 
 function asyncRoute(handler: (request: Request, response: Response) => Promise<void>) {
   return (request: Request, response: Response, next: NextFunction) => {
@@ -35,7 +36,7 @@ const SPEED_TEST_CHUNK_BYTES = 64 * 1024;
  * reached by a client that ignores its own timer. 128 MiB bounds one call to
  * about a second on a gigabit link and is unreachable in normal use.
  */
-const SPEED_TEST_STREAM_MAX_BYTES = 128 * 1024 * 1024;
+const SPEED_TEST_STREAM_MAX_BYTES = SPEED_TEST_STREAM.maxResponseBytes;
 
 /**
  * Per-session cap on the throughput probe.
@@ -71,11 +72,161 @@ function claimSpeedTestSlot(sessionKey: string, nowMs: number = Date.now()): num
   return null;
 }
 
+/**
+ * Guard rails for the unauthenticated diagnostics stream.
+ *
+ * `/api/speedtest/stream` has no auth requirement — that is what makes the
+ * Wi-Fi diagnostics page usable without an account — and a GET handler is not
+ * covered by the client-marker guard. A per-response byte cap alone is
+ * therefore not enough: a caller could repeat the request and drain metered
+ * egress for as long as it liked.
+ *
+ * Three limits, each answering a different misuse:
+ *
+ *  - **pacing** — every response is paced to `STREAM_PACED_BYTES_PER_SEC`, so
+ *    holding a connection open cannot pull a gigabit. A run of three streams
+ *    offers ~300 Mbps, which is enough to fill a fast home link (the point of
+ *    the measurement) without letting one request exhaust the line;
+ *  - **concurrency** — one client may hold at most `STREAM_MAX_CONCURRENT`
+ *    streams, which bounds instantaneous egress to pacing × concurrency;
+ *  - **budget** — a per-client byte bucket (refilling, so normal use is never
+ *    locked out) and a much larger per-instance daily allowance.
+ *
+ * The accounting is per MiB *as bytes are written*, not per request: the page
+ * opens three streams at once and aborts them after a few seconds, and a
+ * per-request claim would have the second stream rejected on the spot.
+ */
+const STREAM_PACED_BYTES_PER_SEC = SPEED_TEST_STREAM.pacedBytesPerSecond;
+const STREAM_MAX_CONCURRENT = SPEED_TEST_STREAM.maxConcurrent;
+const STREAM_BUDGET_PER_CLIENT_BYTES_PER_SEC = 8 * 1024 * 1024;
+/**
+ * One full diagnostics run costs 3 streams × 12.5 MB/s × 9 s ≈ 340 MB.
+ *
+ * The burst has to cover *several* runs, not one: a visitor who re-runs the
+ * test immediately must still saturate the link, because a run throttled by the
+ * budget measures a partially loaded link and understates the bufferbloat it
+ * exists to find. 1.2 GB is about three back-to-back runs; past that the
+ * refill rate (64 Mbps) is what bounds a single client's egress.
+ */
+const STREAM_BUDGET_PER_CLIENT_BURST_BYTES = 1200 * 1024 * 1024;
+const STREAM_BUDGET_INSTANCE_BYTES_PER_DAY = 20 * 1024 * 1024 * 1024;
+const STREAM_BUDGET_CLIENTS_LIMIT = 512;
+/** Bytes charged per accounting step; small enough that an abort is cheap. */
+const STREAM_BUDGET_ACCOUNTING_STEP_BYTES = 1024 * 1024;
+
+interface TokenBucket {
+  tokens: number;
+  updatedAtMs: number;
+}
+
+const streamBucketsByClient = new Map<string, TokenBucket>();
+const streamActiveByClient = new Map<string, number>();
+const instanceBucket: TokenBucket = {
+  tokens: STREAM_BUDGET_INSTANCE_BYTES_PER_DAY,
+  updatedAtMs: 0,
+};
+
+function refill(bucket: TokenBucket, ratePerSecond: number, burst: number, nowMs: number): void {
+  // The first use seeds `updatedAtMs`; without this the elapsed time since the
+  // epoch would refill the bucket instantly and the budget would never bite.
+  if (bucket.updatedAtMs === 0) {
+    bucket.updatedAtMs = nowMs;
+    bucket.tokens = burst;
+    return;
+  }
+  const elapsedSeconds = Math.max(0, nowMs - bucket.updatedAtMs) / 1000;
+  bucket.updatedAtMs = nowMs;
+  bucket.tokens = Math.min(burst, bucket.tokens + elapsedSeconds * ratePerSecond);
+}
+
+function clientBucket(clientKey: string, nowMs: number): TokenBucket {
+  let bucket = streamBucketsByClient.get(clientKey);
+  if (!bucket) {
+    bucket = { tokens: STREAM_BUDGET_PER_CLIENT_BURST_BYTES, updatedAtMs: nowMs };
+    streamBucketsByClient.set(clientKey, bucket);
+    while (streamBucketsByClient.size > STREAM_BUDGET_CLIENTS_LIMIT) {
+      const oldest = streamBucketsByClient.keys().next();
+      if (oldest.done) break;
+      streamBucketsByClient.delete(oldest.value);
+    }
+  }
+  // Refresh insertion order for the FIFO eviction above.
+  streamBucketsByClient.delete(clientKey);
+  streamBucketsByClient.set(clientKey, bucket);
+  refill(bucket, STREAM_BUDGET_PER_CLIENT_BYTES_PER_SEC, STREAM_BUDGET_PER_CLIENT_BURST_BYTES, nowMs);
+  return bucket;
+}
+
+/**
+ * Spend `bytes` from both byte budgets, or report how long to wait.
+ *
+ * Called once per accounting step while a response is streaming, so the charge
+ * tracks bytes that actually left the server (an aborted probe costs what it
+ * used, not the cap).
+ */
+function claimStreamBytes(clientKey: string, bytes: number, nowMs: number = Date.now()): number | null {
+  refill(instanceBucket, STREAM_BUDGET_INSTANCE_BYTES_PER_DAY / 86_400, STREAM_BUDGET_INSTANCE_BYTES_PER_DAY, nowMs);
+  const bucket = clientBucket(clientKey, nowMs);
+
+  if (bucket.tokens < bytes || instanceBucket.tokens < bytes) {
+    const available = Math.min(bucket.tokens, instanceBucket.tokens);
+    const rate = bucket.tokens < bytes
+      ? STREAM_BUDGET_PER_CLIENT_BYTES_PER_SEC
+      : STREAM_BUDGET_INSTANCE_BYTES_PER_DAY / 86_400;
+    return Math.max(1, Math.ceil((bytes - available) / rate));
+  }
+
+  bucket.tokens -= bytes;
+  instanceBucket.tokens -= bytes;
+  return null;
+}
+
+/**
+ * Reserve one of the client's concurrent stream slots.
+ *
+ * Returns null on success, or the seconds to wait when the client already holds
+ * the maximum. The caller must release the slot in a `finally`.
+ */
+function acquireStreamSlot(clientKey: string): number | null {
+  const active = streamActiveByClient.get(clientKey) ?? 0;
+  if (active >= STREAM_MAX_CONCURRENT) return 5;
+  streamActiveByClient.set(clientKey, active + 1);
+  return null;
+}
+
+function releaseStreamSlot(clientKey: string): void {
+  const active = streamActiveByClient.get(clientKey) ?? 0;
+  if (active <= 1) {
+    streamActiveByClient.delete(clientKey);
+    return;
+  }
+  streamActiveByClient.set(clientKey, active - 1);
+}
+
+function sleepMs(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
 export const speedTestInternals = {
   claimSpeedTestSlot,
+  claimStreamBytes,
+  acquireStreamSlot,
+  releaseStreamSlot,
   SPEED_TEST_MIN_INTERVAL_MS,
   /** Exposed so the guard-rail test can assert the cap without parsing source. */
   SPEED_TEST_STREAM_MAX_BYTES,
+  STREAM_PACED_BYTES_PER_SEC,
+  STREAM_MAX_CONCURRENT,
+  STREAM_BUDGET_PER_CLIENT_BURST_BYTES,
+  STREAM_BUDGET_ACCOUNTING_STEP_BYTES,
+  resetStreamBudgets(): void {
+    streamBucketsByClient.clear();
+    streamActiveByClient.clear();
+    instanceBucket.tokens = STREAM_BUDGET_INSTANCE_BYTES_PER_DAY;
+    instanceBucket.updatedAtMs = 0;
+  },
 };
 
 function resolveSpeedTestByteCount(raw: unknown): number {
@@ -151,51 +302,89 @@ export function registerApi(app: Express): void {
   }));
 
   /**
-   * Bounded stream used by the Wi-Fi diagnostics page to keep the link busy
-   * while it measures latency under load.
+   * Paced, bounded stream used by the Wi-Fi diagnostics page to keep the link
+   * busy while it measures latency under load.
    *
    * Deliberately separate from `/api/speedtest`: that endpoint answers "how
    * fast is the link" and is both auth-gated and rate-limited per session,
    * because it moves metered egress. The diagnostics page needs the opposite
-   * shape — it deliberately holds the queue full on *purpose*, fires a few in
+   * shape — it holds the queue full *on purpose*, opens a few streams in
    * parallel, and aborts them once the probes are done — so sharing the metered
    * endpoint would trip its cooldown on every run.
    *
-   * Guard rails instead of a cooldown:
-   *   - the response stops after `SILENCED_STREAM_MAX_BYTES`,
-   *   - it stops early when the client aborts,
-   *   - it writes in small chunks, so an abandoned request cannot leave a large
-   *     buffer queued in the kernel.
-   * No auth requirement: not needing an account is what makes the probe usable
-   * from the diagnostics page, and the byte cap bounds the cost.
+   * Guard rails (see the budget block above):
+   *   - paced writes, so one connection cannot pull a gigabit;
+   *   - a concurrent-stream cap per client;
+   *   - a byte budget charged per MiB written, so an aborted probe costs only
+   *     what it used and a repeat loop settles at the refill rate;
+   *   - a hard per-response cap, and a stop on abort.
    */
   app.get("/api/speedtest/stream", asyncRoute(async (request, response) => {
-    const chunk = Buffer.allocUnsafe(SPEED_TEST_CHUNK_BYTES);
-    for (let offset = 0; offset < chunk.length; offset += 1) {
-      chunk[offset] = 0x20 + ((offset * 31 + 7) % 95);
+    const clientKey = getExistingSession(request)?.accountingKey() ?? "anonymous";
+    const slotRetry = acquireStreamSlot(clientKey);
+    if (slotRetry !== null) {
+      response.setHeader("Retry-After", String(slotRetry));
+      response.setHeader("Cache-Control", "no-store");
+      response.status(429).json({
+        error: "Wi-Fi 診断の同時接続が多すぎます。少し待ってからもう一度お試しください。",
+      });
+      return;
     }
-    response.setHeader("Content-Type", "application/octet-stream");
-    response.setHeader("Cache-Control", "no-store");
-    response.setHeader("X-Robots-Tag", "noindex");
-    // No Content-Length: the stream is open-ended up to the cap, and a declared
-    // length would let the browser finish early and stop saturating the link.
 
-    // A download stops early, so the operator's egress is bounded per call.
-    const maxBytes = SPEED_TEST_STREAM_MAX_BYTES;
-    let written = 0;
-    while (written < maxBytes && !response.writableEnded && !response.destroyed) {
-      written += chunk.length;
-      if (!response.write(chunk)) {
-        await new Promise<void>((resolve) => {
-          response.once("drain", resolve);
-          response.once("close", resolve);
-        });
+    try {
+      const chunk = Buffer.allocUnsafe(SPEED_TEST_CHUNK_BYTES);
+      for (let offset = 0; offset < chunk.length; offset += 1) {
+        chunk[offset] = 0x20 + ((offset * 31 + 7) % 95);
       }
-      // The client aborting is the normal end of a probe, not an error.
-      if (request.aborted || response.destroyed) return;
-    }
-    if (!response.writableEnded && !response.destroyed) {
-      response.end();
+      response.setHeader("Content-Type", "application/octet-stream");
+      response.setHeader("Cache-Control", "no-store");
+      response.setHeader("X-Robots-Tag", "noindex");
+      // No Content-Length: the stream is open-ended up to the cap, and a
+      // declared length would let the browser finish early.
+
+      const startedAt = Date.now();
+      let written = 0;
+      let chargedBytes = 0;
+
+      while (written < SPEED_TEST_STREAM_MAX_BYTES && !response.writableEnded && !response.destroyed) {
+        // Charge the budget a MiB at a time so the 429 can still be a clean
+        // response when a caller ignores its own abort.
+        if (written - chargedBytes >= STREAM_BUDGET_ACCOUNTING_STEP_BYTES) {
+          const step = written - chargedBytes;
+          chargedBytes = written;
+          const retryAfterSec = claimStreamBytes(clientKey, step);
+          if (retryAfterSec !== null) {
+            response.setHeader("Retry-After", String(retryAfterSec));
+            response.end();
+            return;
+          }
+        }
+
+        written += chunk.length;
+        if (!response.write(chunk)) {
+          await new Promise<void>((resolve) => {
+            response.once("drain", resolve);
+            response.once("close", resolve);
+          });
+        }
+        // The client aborting is the normal end of a probe, not an error.
+        if (request.aborted || response.destroyed) return;
+
+        // Pace the response: without this a single request could saturate a
+        // gigabit line by itself, which is neither needed by the measurement
+        // (three streams) nor safe for egress.
+        const expectedMs = (written / STREAM_PACED_BYTES_PER_SEC) * 1000;
+        const elapsedMs = Date.now() - startedAt;
+        if (elapsedMs < expectedMs) {
+          await sleepMs(Math.min(250, Math.round(expectedMs - elapsedMs)));
+        }
+      }
+
+      if (!response.writableEnded && !response.destroyed) {
+        response.end();
+      }
+    } finally {
+      releaseStreamSlot(clientKey);
     }
   }));
 
