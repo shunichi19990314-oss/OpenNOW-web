@@ -31,6 +31,7 @@ import {
   markGameOwnedInPanels,
   upsertMarkedOwnedLibraryGame,
 } from "../lib/gameOwnershipMutators";
+import { canPersistFeatured, resolveFeaturedOwnership } from "../lib/featuredOwnership";
 import {
   buildProxyAwareCatalogQueryKey,
   getSessionProxyUiScope,
@@ -120,6 +121,18 @@ export function useCatalogData({
   const [featuredGames, setFeaturedGames] = useState<GameInfo[]>([]);
   /** Latest featured list, readable from callbacks that must not re-subscribe. */
   const latestFeaturedGamesRef = useRef<GameInfo[]>([]);
+  /**
+   * Account the hero currently on screen belongs to.
+   *
+   * A failed refresh is allowed to keep the shown list (it beats a hole), but
+   * only for the account it came from. Without this, a failed request right
+   * after switching A → B left A's carousel on screen under B's name.
+   */
+  const featuredOwnerRef = useRef<string | null>(null);
+  /** Identity of the account a hero belongs to. */
+  const featuredOwnerKey = (session: Pick<AuthSession, "user" | "provider">): string =>
+    `${session.user.userId}\0${session.provider.streamingServiceUrl}`;
+
   const applyFeaturedGames = useCallback((next: GameInfo[]): void => {
     latestFeaturedGamesRef.current = next;
     setFeaturedGames(next);
@@ -249,6 +262,7 @@ export function useCatalogData({
     setGames(snapshot.games);
     setLibraryGames(snapshot.libraryGames);
     const rememberedFeatured = Array.isArray(snapshot.featuredGames) ? snapshot.featuredGames : [];
+    featuredOwnerRef.current = featuredOwnerKey(session);
     if (rememberedFeatured.length > 0) {
       // Shown immediately so the hero is not a skeleton on a return visit; the
       // background load below replaces it with the current list.
@@ -278,6 +292,19 @@ export function useCatalogData({
     const isCurrentLoad = (): boolean => runtimeDataLoadIdRef.current === loadId;
     const background = options?.background === true;
     const proxyUrl = options?.proxyUrl ?? activeSessionProxyUrl;
+    const ownerKey = featuredOwnerKey(session);
+
+    const shownOwnership = {
+      ownerKey: featuredOwnerRef.current,
+      hasList: latestFeaturedGamesRef.current.length > 0,
+    };
+    if (resolveFeaturedOwnership(shownOwnership, ownerKey) === "clear") {
+      // A different account (or provider) than the one on screen: drop the old
+      // hero now rather than leaving another account's carousel up until the
+      // refresh lands — and definitely not after it fails.
+      featuredOwnerRef.current = ownerKey;
+      applyFeaturedGames([]);
+    }
     const catalogQueryKey = buildProxyAwareCatalogQueryKey("", catalogSelectedFilterIds, catalogSelectedSortId, proxyUrl);
 
     if (!background) {
@@ -370,20 +397,32 @@ export function useCatalogData({
       proxyUrl,
     }).then((featured) => {
       if (!isCurrentLoad()) return;
+      featuredOwnerRef.current = ownerKey;
       applyFeaturedGames(featured);
       // The catalogue and library handlers above already wrote a snapshot, and
       // they can finish before this request does — in which case the snapshot
       // captured an empty or stale hero, and the next visit would show a
       // skeleton for no reason. Rewrite it now that the real list is known.
-      if (latestCatalogResult && latestLibraryGames) {
+      if (
+        latestCatalogResult &&
+        latestLibraryGames &&
+        // Last line of defence: never let one account's hero into another's
+        // snapshot, which the next visit would trust.
+        canPersistFeatured(featuredOwnerRef.current, ownerKey)
+      ) {
         persistCatalogSnapshot(session, latestCatalogResult, latestLibraryGames, catalogQueryKey, proxyUrl);
       }
     }).catch((error) => {
       console.warn("Featured games load failed:", error);
-      // Do not clear: on a return visit the remembered list is already on
-      // screen, and a transient failure should leave it there rather than
-      // replacing a working hero with an empty one. With nothing remembered
-      // there is nothing to preserve, and the placeholder simply goes away.
+      // Keep what is on screen only if it belongs to *this* account — the
+      // remembered list from a return visit, or a list this same session had
+      // already loaded. Another account's hero was cleared above and stays so.
+      if (!isCurrentLoad()) return;
+      const shown = { ownerKey: featuredOwnerRef.current, hasList: latestFeaturedGamesRef.current.length > 0 };
+      if (resolveFeaturedOwnership(shown, ownerKey) === "clear") {
+        featuredOwnerRef.current = ownerKey;
+        applyFeaturedGames([]);
+      }
     }).finally(() => {
       // Always clear: a background reload must not leave the skeleton up.
       if (isCurrentLoad()) setIsLoadingFeaturedGames(false);
@@ -421,6 +460,7 @@ export function useCatalogData({
 
     setRegions([]);
     if (options?.clearFeatured) {
+      featuredOwnerRef.current = null;
       applyFeaturedGames([]);
     }
   }, [resetStorePanels]);
