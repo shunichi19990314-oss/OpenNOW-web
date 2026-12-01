@@ -542,7 +542,19 @@ export async function fetchFeaturedGamesResult(
     return { games: cached.data };
   }
 
-  const games = await fetchFeaturedGamesUncached(token, providerStreamingBaseUrl, proxyUrl);
+  let games: GameInfo[];
+  try {
+    games = await fetchFeaturedGamesUncached(token, providerStreamingBaseUrl, proxyUrl);
+  } catch (error) {
+    // Expired beats nothing: a stale hero is a banner that is a day old, an
+    // empty one is a hole at the top of the page. Only surface the failure when
+    // there was nothing cached for this account at all.
+    if (cached) {
+      console.warn("[Featured] Refresh failed, serving the cached list:", error);
+      return { games: cached.data };
+    }
+    throw error;
+  }
 
   if (!shouldBypassGamesCache(proxyUrl)) {
     const cacheKey = accountScopedGamesCacheKey(

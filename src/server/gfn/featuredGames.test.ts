@@ -97,7 +97,10 @@ describe("client wiring", () => {
     expect(catalogHook).toContain("persistCatalogSnapshot(session, latestCatalogResult, latestLibraryGames, catalogQueryKey, proxyUrl)");
     const featuredRequest = catalogHook.slice(catalogHook.indexOf("window.openNow.fetchFeaturedGames"));
     const catchBlock = featuredRequest.slice(featuredRequest.indexOf(".catch("), featuredRequest.indexOf(".finally("));
-    expect(catchBlock).not.toContain("applyFeaturedGames([])");
+    // Keeping the list is now conditional on ownership rather than
+    // unconditional, so the catch may clear — but only through that decision.
+    expect(catchBlock).toContain("resolveFeaturedOwnership");
+    expect(catchBlock).not.toMatch(/applyFeaturedGames\(\[\]\);\s*\}\)\.finally/);
   });
 
   it("keeps one code path for writing the featured list", () => {
@@ -127,5 +130,18 @@ describe("Codex review regressions", () => {
     expect(body).toContain('"Cache-Control", "no-store"');
     // Specifically: no time-based caching directive on this route.
     expect(body).not.toMatch(/setHeader\("Cache-Control",\s*"[^"]*max-age/);
+  });
+});
+
+describe("featured refresh failures", () => {
+  it("falls back to the cached list when the refresh throws", () => {
+    // Expired beats nothing: an old banner is better than a hole at the top of
+    // the page, and this used to throw away a perfectly usable list.
+    const start = catalogSource.indexOf("export async function fetchFeaturedGamesResult");
+    const body = catalogSource.slice(start, catalogSource.indexOf("export async function fetchFeaturedGames(", start));
+    expect(body).toContain("catch (error)");
+    expect(body).toContain("return { games: cached.data };");
+    // The fallback must be gated on there being a cached list.
+    expect(body).toMatch(/if \(cached\) \{[\s\S]{0,120}return \{ games: cached\.data \};/);
   });
 });
