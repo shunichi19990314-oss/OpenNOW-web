@@ -170,7 +170,8 @@
     "commandPalette": "Command palette",
     "themePack": "Theme pack",
     "captures": "Captures",
-    "friends": "Friends"
+    "friends": "Friends",
+    "wifi": "Wi-Fi diagnostics"
   },
   "home": {
     "searchPlaceholder": "Search games...",
@@ -1543,7 +1544,8 @@
       "library": "Go to Library",
       "settings": "Open Settings",
       "captures": "Go to captures",
-      "friends": "Open Friends"
+      "friends": "Open Friends",
+      "wifi": "Open Wi-Fi diagnostics"
     },
     "stream": {
       "toggleStats": "Toggle performance stats",
@@ -1786,5 +1788,93 @@
     "addToLibrary": "Add to library",
     "addingToLibrary": "Adding…",
     "freeHint": "This one is free to play. Nothing to buy — it can be added to your GeForce NOW library right here."
+  },
+  "wifiDiagnostics": {
+    "title": "Wi-Fi diagnostics",
+    "subtitle": "Speed alone does not explain stutter. This page measures what a speed test hides: latency while the link is saturated (bufferbloat), how much the latency varies, and how much the transfer rate itself varies.",
+    "start": "Run diagnostics",
+    "copyReport": "Copy results",
+    "copied": "Copied",
+    "openStreamSettings": "Open video settings",
+    "phase": {
+      "idle": "Run diagnostics",
+      "idleLatency": "Measuring idle latency…",
+      "saturate": "Measuring under load…",
+      "webrtc": "Checking UDP reachability…",
+      "done": "Done"
+    },
+    "metrics": {
+      "throughput": "Transfer rate (median)",
+      "throughputDetail": "min {{min}} / max {{max}} Mbps · dip {{drop}}% ({{samples}} windows)",
+      "latency": "Idle latency",
+      "latencyDetail": "under load {{loaded}} ms (+{{increase}} ms)",
+      "jitter": "Latency variation",
+      "jitterDetail": "from {{count}} probes",
+      "bufferbloat": "Bufferbloat",
+      "notMeasured": "Not measured"
+    },
+    "grade": {
+      "a": "Excellent",
+      "b": "Good",
+      "c": "Fair",
+      "d": "Poor",
+      "f": "Bad",
+      "unknown": "Not measured"
+    },
+    "bottleneck": {
+      "none": "This link is suitable for streaming",
+      "bufferbloat": "The queue in your router, not the line speed, is the cause",
+      "jitter": "Latency variation is the cause",
+      "throughput": "The transfer rate is not enough for streaming",
+      "wifiBand": "The 2.4 GHz Wi-Fi band is the cause",
+      "wifiLink": "The link rate between this device and the router is too low",
+      "unknown": "Could not be determined"
+    },
+    "findings": {
+      "bufferbloatBad": "Latency rises from {{idle}} ms to {{loaded}} ms under load (+{{increase}} ms). The router's queue fills, late frames are discarded, and the picture stutters — the line speed itself is fine.",
+      "bufferbloatPoor": "Latency rises by +{{increase}} ms under load. The queue fills during a stream and causes intermittent stutter.",
+      "bufferbloatFair": "The increase under load is +{{increase}} ms. Minor, but it can matter when the line is busy.",
+      "bufferbloatGood": "The increase under load is +{{increase}} ms, which is fine in practice.",
+      "bufferbloatExcellent": "The increase under load is +{{increase}} ms; the queue barely fills.",
+      "bufferbloatUnknown": "Latency under load could not be measured.",
+      "jitter": "Latency varies by {{jitter}} ms. On Wi-Fi, retransmissions and interference move latency around, and that shows up as unstable frame rate.",
+      "throughputLow": "Median transfer rate is {{median}} Mbps, below the {{required}} Mbps 1080p60 needs. Lower the resolution or frame rate, or try a wired connection.",
+      "throughputTight": "Median transfer rate is {{median}} Mbps. 1080p60 works, but with little headroom: other traffic will cause stutter.",
+      "throughputVariance": "The median is {{median}} Mbps but the slowest window is {{min}} Mbps (a {{drop}}% dip). A healthy average still drops frames during those dips.",
+      "band24": "2.4 GHz is the band most prone to interference and low rates. Switch to 5 GHz or 6 GHz.",
+      "linkSpeedLow": "The link rate to the router is {{link}} Mbps, which suggests a weak signal.",
+      "channelWidthNarrow": "The channel width is only {{width}} MHz. Check whether the router can use 80 MHz or more.",
+      "signalWeak": "Signal strength is {{signal}} dBm, which is weak. Move closer, or prefer a wired access point over a repeater.",
+      "noUdp": "UDP is blocked. WebRTC streaming expects UDP; falling back to TCP adds latency and stutter.",
+      "healthy": "Nothing was wrong within what could be measured. If stutter continues, check the video settings (resolution, frame rate, bitrate ceiling) rather than the network."
+    },
+    "suggestion": "For this link, a bitrate ceiling of about {{mbps}} Mbps is safe in the video settings. A lower ceiling keeps the router's queue from filling, which is what removes the stutter.",
+    "link": {
+      "title": "Wi-Fi link details",
+      "band": "Band (2.4 / 5 / 6 GHz)",
+      "effectiveType": "Browser link class",
+      "downlink": "Browser downlink estimate",
+      "udp": "UDP (WebRTC)",
+      "udpOk": "Available",
+      "udpBlocked": "Blocked",
+      "unavailable": "Not available",
+      "hint": "Browsers do not expose the Wi-Fi band, channel or link rate to a page. Check those in the router's admin screen; what appears here is only what the browser publishes as an estimate."
+    },
+    "requirements": {
+      "title": "What this app asks of the link",
+      "body": "A GeForce NOW stream uses roughly this much bandwidth continuously. Judge the link by what it can sustain, not by a one-second peak in a speed test.",
+      "enough": "Headroom",
+      "tight": "No headroom",
+      "pixels": "This window renders at {{width}}×{{height}} px ({{megapixels}} MP). A stream resolution far above the display size only spends bandwidth."
+    },
+    "checks": {
+      "title": "What to try, in order",
+      "body": "Once the cause is known, these checks narrow it down fastest.",
+      "measured": "Lower the bitrate ceiling to this page's suggestion and play again to see whether the stutter eases.",
+      "settings": "Pin the video settings to 1080p60 and switch the codec to H.265 (HEVC). The same picture needs less bandwidth.",
+      "router": "Enable QoS / SQM (Smart Queue Management) on the router. It is the single biggest fix for bufferbloat.",
+      "wired": "Connect the PC to the router with a LAN cable. Removing Wi-Fi usually removes the latency variation entirely.",
+      "band": "Join the 5 GHz or 6 GHz band and test near the router. 2.4 GHz is crowded and caps the link rate."
+    }
   }
 }

@@ -1,10 +1,10 @@
-import { House, Library, Film, Users, Settings, Command, Palette, Keyboard } from "lucide-react";
+import { House, Library, Film, Users, Wifi, Settings, Command, Palette, Keyboard } from "lucide-react";
 import type { JSX } from "react";
 import { m } from "motion/react";
 
 import { useTranslation } from "../i18n";
 
-export type RailPage = "home" | "library" | "captures" | "friends" | "settings";
+export type RailPage = "home" | "library" | "captures" | "friends" | "wifi" | "settings";
 
 interface AppRailProps {
   currentPage: RailPage;
@@ -31,6 +31,9 @@ export function AppRail({ currentPage, onNavigate, onOpenCommandPalette, onOpenS
     { id: "library", label: t("navigation.library"), icon: Library },
     { id: "captures", label: t("navigation.captures"), icon: Film },
     { id: "friends", label: t("navigation.friends"), icon: Users },
+    // Sits next to Settings because it is a diagnostic screen, not a place to
+    // browse: the visitor arrives here when a stream is already stuttering.
+    { id: "wifi", label: t("navigation.wifi"), icon: Wifi },
     { id: "settings", label: t("navigation.settings"), icon: Settings },
   ];
 

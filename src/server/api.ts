@@ -28,6 +28,14 @@ const SPEED_TEST_MIN_BYTES = 256 * 1024;
 const SPEED_TEST_MAX_BYTES = 24 * 1024 * 1024;
 const SPEED_TEST_DEFAULT_BYTES = 8 * 1024 * 1024;
 const SPEED_TEST_CHUNK_BYTES = 64 * 1024;
+/**
+ * Hard cap on one `/api/speedtest/stream` response.
+ *
+ * The diagnostics page aborts the stream after a few seconds, so this is only
+ * reached by a client that ignores its own timer. 128 MiB bounds one call to
+ * about a second on a gigabit link and is unreachable in normal use.
+ */
+const SPEED_TEST_STREAM_MAX_BYTES = 128 * 1024 * 1024;
 
 /**
  * Per-session cap on the throughput probe.
@@ -63,7 +71,12 @@ function claimSpeedTestSlot(sessionKey: string, nowMs: number = Date.now()): num
   return null;
 }
 
-export const speedTestInternals = { claimSpeedTestSlot, SPEED_TEST_MIN_INTERVAL_MS };
+export const speedTestInternals = {
+  claimSpeedTestSlot,
+  SPEED_TEST_MIN_INTERVAL_MS,
+  /** Exposed so the guard-rail test can assert the cap without parsing source. */
+  SPEED_TEST_STREAM_MAX_BYTES,
+};
 
 function resolveSpeedTestByteCount(raw: unknown): number {
   const parsed = Number.parseInt(typeof raw === "string" ? raw : "", 10);
@@ -135,6 +148,55 @@ export function registerApi(app: Express): void {
       return;
     }
     response.end();
+  }));
+
+  /**
+   * Bounded stream used by the Wi-Fi diagnostics page to keep the link busy
+   * while it measures latency under load.
+   *
+   * Deliberately separate from `/api/speedtest`: that endpoint answers "how
+   * fast is the link" and is both auth-gated and rate-limited per session,
+   * because it moves metered egress. The diagnostics page needs the opposite
+   * shape — it deliberately holds the queue full on *purpose*, fires a few in
+   * parallel, and aborts them once the probes are done — so sharing the metered
+   * endpoint would trip its cooldown on every run.
+   *
+   * Guard rails instead of a cooldown:
+   *   - the response stops after `SILENCED_STREAM_MAX_BYTES`,
+   *   - it stops early when the client aborts,
+   *   - it writes in small chunks, so an abandoned request cannot leave a large
+   *     buffer queued in the kernel.
+   * No auth requirement: not needing an account is what makes the probe usable
+   * from the diagnostics page, and the byte cap bounds the cost.
+   */
+  app.get("/api/speedtest/stream", asyncRoute(async (request, response) => {
+    const chunk = Buffer.allocUnsafe(SPEED_TEST_CHUNK_BYTES);
+    for (let offset = 0; offset < chunk.length; offset += 1) {
+      chunk[offset] = 0x20 + ((offset * 31 + 7) % 95);
+    }
+    response.setHeader("Content-Type", "application/octet-stream");
+    response.setHeader("Cache-Control", "no-store");
+    response.setHeader("X-Robots-Tag", "noindex");
+    // No Content-Length: the stream is open-ended up to the cap, and a declared
+    // length would let the browser finish early and stop saturating the link.
+
+    // A download stops early, so the operator's egress is bounded per call.
+    const maxBytes = SPEED_TEST_STREAM_MAX_BYTES;
+    let written = 0;
+    while (written < maxBytes && !response.writableEnded && !response.destroyed) {
+      written += chunk.length;
+      if (!response.write(chunk)) {
+        await new Promise<void>((resolve) => {
+          response.once("drain", resolve);
+          response.once("close", resolve);
+        });
+      }
+      // The client aborting is the normal end of a probe, not an error.
+      if (request.aborted || response.destroyed) return;
+    }
+    if (!response.writableEnded && !response.destroyed) {
+      response.end();
+    }
   }));
 
   app.get("/api/providers", asyncRoute(async (_request, response) => {

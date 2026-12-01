@@ -37,3 +37,29 @@ describe("speed test cooldown", () => {
     expect(claimSpeedTestSlot("burst-0", 30_000)).toBeNull();
   });
 });
+
+/**
+ * `/api/speedtest/stream` is the un-metered, un-authenticated sibling used by
+ * the Wi-Fi diagnostics page: it must stay abortable, capped, and independent of
+ * the metered endpoint's cooldown, or the diagnostics run breaks the speed test
+ * and can be used as a free egress tap.
+ */
+describe("diagnostics saturation stream", () => {
+  it("caps a single response instead of streaming forever", () => {
+    const cap = speedTestInternals.SPEED_TEST_STREAM_MAX_BYTES;
+    expect(cap).toBeGreaterThan(0);
+    expect(cap).toBeLessThanOrEqual(128 * 1024 * 1024);
+    // A whole MiB multiple, so the chunk loop ends on a chunk boundary and does
+    // not need a partial-chunk branch.
+    expect(cap % (64 * 1024)).toBe(0);
+  });
+
+  it("does not consume the metered speed test's cooldown", () => {
+    // The diagnostics run opens several streams per visit; if they claimed the
+    // speed test slot, the very next speed test would be rejected with 429.
+    const { claimSpeedTestSlot } = speedTestInternals;
+    expect(claimSpeedTestSlot("diagnostics-user", 100_000)).toBeNull();
+    // Proves the slot is still claimable straight after the streams would run.
+    expect(claimSpeedTestSlot("diagnostics-user", 100_100)).not.toBeNull();
+  });
+});

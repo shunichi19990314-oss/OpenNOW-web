@@ -15632,3 +15632,434 @@ body {
     font-size: clamp(20px, 3.2vw, 28px);
   }
 }
+
+/* ======================================================
+   WI-FI DIAGNOSTICS PAGE
+   ====================================================== */
+/* A measurement page, not a dashboard: plain cards on the tokens every other
+   surface uses, so it reads correctly in the light appearance as well. The
+   grade colours are the one place with literal hues — a grade has to be
+   readable at a glance and keeps the same meaning in both appearances. */
+.wifi-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 100%;
+}
+
+.wifi-header {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wifi-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.wifi-title h1 {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.wifi-title-icon {
+  color: var(--accent);
+}
+
+.wifi-subtitle {
+  margin: 0;
+  max-width: 76ch;
+  font-size: 0.85rem;
+  line-height: 1.75;
+  color: var(--ink-soft);
+}
+
+.wifi-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.wifi-primary-action,
+.wifi-secondary-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: var(--r-full);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast);
+}
+
+.wifi-primary-action {
+  border: none;
+  background: var(--accent);
+  color: var(--accent-on, var(--accent-contrast, #0b1a10));
+}
+
+.wifi-primary-action:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.wifi-primary-action:disabled {
+  opacity: 0.75;
+  cursor: progress;
+}
+
+.wifi-secondary-action {
+  border: 1px solid var(--panel-border-solid);
+  background: transparent;
+  color: var(--ink-soft);
+}
+
+.wifi-secondary-action:hover {
+  color: var(--ink);
+  border-color: color-mix(in srgb, var(--ink) 20%, transparent);
+}
+
+.wifi-spin {
+  animation: wifi-spin 900ms linear infinite;
+}
+
+@keyframes wifi-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* --- Measurement cards ---------------------------------------------------- */
+.wifi-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+
+.wifi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--panel-border);
+  border-radius: var(--r-md);
+  background: var(--card);
+}
+
+.wifi-card-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+}
+
+.wifi-card-value {
+  font-size: 1.75rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  color: var(--ink);
+}
+
+.wifi-card-value small {
+  margin-left: 5px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+}
+
+.wifi-card-detail {
+  font-size: 0.74rem;
+  line-height: 1.6;
+  color: var(--ink-soft);
+}
+
+/* --- Verdict -------------------------------------------------------------- */
+.wifi-verdict {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1px solid var(--panel-border);
+  border-radius: var(--r-md);
+  background:
+    linear-gradient(120deg, color-mix(in srgb, var(--accent) 7%, transparent), transparent 58%),
+    var(--card);
+}
+
+.wifi-verdict-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.wifi-verdict-head h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.wifi-grade {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 11px;
+  border-radius: var(--r-full);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  border: 1px solid currentColor;
+}
+
+/* A grade keeps its meaning across themes, so the hues stay literal. */
+.wifi-grade--a { color: #16a34a; background: color-mix(in srgb, #16a34a 12%, transparent); }
+.wifi-grade--b { color: #65a30d; background: color-mix(in srgb, #65a30d 12%, transparent); }
+.wifi-grade--c { color: #ca8a04; background: color-mix(in srgb, #ca8a04 12%, transparent); }
+.wifi-grade--d { color: #ea580c; background: color-mix(in srgb, #ea580c 12%, transparent); }
+.wifi-grade--f { color: #dc2626; background: color-mix(in srgb, #dc2626 12%, transparent); }
+.wifi-grade--unknown { color: var(--ink-muted); background: transparent; }
+
+.wifi-findings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wifi-finding {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.82rem;
+  line-height: 1.75;
+  color: var(--ink);
+}
+
+.wifi-finding svg {
+  flex: 0 0 auto;
+  margin-top: 3px;
+  color: var(--accent);
+}
+
+.wifi-suggestion {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--r-sm, 8px);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  font-size: 0.82rem;
+  line-height: 1.7;
+  color: var(--ink);
+}
+
+.wifi-suggestion svg {
+  flex: 0 0 auto;
+  margin-top: 3px;
+  color: var(--accent);
+}
+
+/* --- Link / requirement panels ------------------------------------------- */
+.wifi-panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.wifi-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1px solid var(--panel-border);
+  border-radius: var(--r-md);
+  background: var(--bg-c);
+}
+
+.wifi-panel h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.wifi-panel h3 svg {
+  color: var(--accent);
+}
+
+.wifi-panel-body,
+.wifi-panel-hint {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.7;
+  color: var(--ink-soft);
+}
+
+.wifi-panel-hint {
+  color: var(--ink-muted);
+}
+
+.wifi-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+
+.wifi-fact {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 7%, transparent);
+}
+
+.wifi-fact:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.wifi-fact dt {
+  font-size: 0.76rem;
+  color: var(--ink-soft);
+}
+
+.wifi-fact dd {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--ink);
+}
+
+.wifi-requirements {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wifi-requirements li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.78rem;
+}
+
+.wifi-requirement-mode {
+  flex: 1 1 auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.wifi-requirement-value {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.wifi-requirement-fit {
+  flex: 0 0 auto;
+  padding: 1px 8px;
+  border-radius: var(--r-full);
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #16a34a;
+  background: color-mix(in srgb, #16a34a 12%, transparent);
+}
+
+.wifi-requirement-fit--tight {
+  color: #ea580c;
+  background: color-mix(in srgb, #ea580c 12%, transparent);
+}
+
+/* --- Ordered checks ------------------------------------------------------- */
+.wifi-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: wifi-check;
+}
+
+.wifi-checks li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 0.8rem;
+  line-height: 1.7;
+  color: var(--ink);
+}
+
+.wifi-check-index {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: 50%;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  counter-increment: wifi-check;
+}
+
+.wifi-check-index::before {
+  content: counter(wifi-check);
+}
+
+@media (max-width: 720px) {
+  .wifi-card-value {
+    font-size: 1.5rem;
+  }
+
+  .wifi-panels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Touch: the page's two controls are the only things a finger taps here, and
+   they were 36px — under the 44px floor every other touch-sized control in the
+   app already meets. */
+@media (pointer: coarse), (any-pointer: coarse) {
+  .wifi-primary-action,
+  .wifi-secondary-action {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wifi-spin {
+    animation: none;
+  }
+}

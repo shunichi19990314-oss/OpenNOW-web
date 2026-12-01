@@ -167,7 +167,8 @@
     "commandPalette": "コマンドパレット",
     "themePack": "テーマパック",
     "captures": "キャプチャ",
-    "friends": "フレンド"
+    "friends": "フレンド",
+    "wifi": "Wi-Fi 診断"
   },
   "home": {
     "searchPlaceholder": "ゲームを検索...",
@@ -1543,7 +1544,8 @@
       "library": "ライブラリへ移動",
       "settings": "設定を開く",
       "captures": "キャプチャへ移動",
-      "friends": "フレンドを開く"
+      "friends": "フレンドを開く",
+      "wifi": "Wi-Fi 診断を開く"
     },
     "stream": {
       "toggleStats": "パフォーマンス統計を切り替え",
@@ -1786,5 +1788,93 @@
     "addToLibrary": "ライブラリに追加",
     "addingToLibrary": "追加しています…",
     "freeHint": "無料でプレイできるゲームです。購入は不要で、このサイトからそのまま GeForce NOW のライブラリに追加できます。"
+  },
+  "wifiDiagnostics": {
+    "title": "Wi-Fi 診断",
+    "subtitle": "速度だけでは分からない「カクつき」の原因を測ります。回線を飽和させた状態の遅延（バッファブロート）、遅延のばらつき、実際に出ている転送速度のばらつきを、この端末からその場で計測します。",
+    "start": "計測を開始",
+    "copyReport": "結果をコピー",
+    "copied": "コピーしました",
+    "openStreamSettings": "ビデオ設定を開く",
+    "phase": {
+      "idle": "計測を開始",
+      "idleLatency": "アイドル時の遅延を計測中…",
+      "saturate": "回線に負荷をかけて計測中…",
+      "webrtc": "UDP の疎通を確認中…",
+      "done": "計測完了"
+    },
+    "metrics": {
+      "throughput": "転送速度（中央値）",
+      "throughputDetail": "最低 {{min}} / 最高 {{max}} Mbps · 落ち込み {{drop}}%（{{samples}} 区間）",
+      "latency": "アイドル時の遅延",
+      "latencyDetail": "負荷時 {{loaded}} ms（+{{increase}} ms）",
+      "jitter": "遅延のばらつき",
+      "jitterDetail": "{{count}} 回の計測から算出",
+      "bufferbloat": "バッファブロート",
+      "notMeasured": "未計測"
+    },
+    "grade": {
+      "a": "非常に良好",
+      "b": "良好",
+      "c": "ふつう",
+      "d": "要注意",
+      "f": "問題あり",
+      "unknown": "未計測"
+    },
+    "bottleneck": {
+      "none": "この回線はストリーミングに向いています",
+      "bufferbloat": "回線速度ではなく、ルーターの待ち行列が原因です",
+      "jitter": "遅延のばらつきが原因です",
+      "throughput": "ストリーミングには転送速度が足りていません",
+      "wifiBand": "2.4GHz 帯の Wi-Fi が原因です",
+      "wifiLink": "端末とルーターの間のリンク速度が不足しています",
+      "unknown": "判定できませんでした"
+    },
+    "findings": {
+      "bufferbloatBad": "回線に負荷をかけると遅延が {{idle}} ms から {{loaded}} ms へ増えています（+{{increase}} ms）。ルーターや中継機の待ち行列が満杯になり、届いたフレームが間に合わず捨てられるため、映像がカクつきます。回線速度そのものは足りています。",
+      "bufferbloatPoor": "負荷時に遅延が +{{increase}} ms 増えています。ストリーミング中にキューが溜まりやすく、断続的なカクつきの原因になります。",
+      "bufferbloatFair": "負荷時の遅延増加は +{{increase}} ms です。軽微ですが、回線が混み合う時間帯には影響が出ることがあります。",
+      "bufferbloatGood": "負荷時の遅延増加は +{{increase}} ms で、実用上は問題ない範囲です。",
+      "bufferbloatExcellent": "負荷時の遅延増加は +{{increase}} ms で、待ち行列はほぼ溜まっていません。",
+      "bufferbloatUnknown": "負荷をかけた状態の遅延を計測できませんでした。",
+      "jitter": "遅延のばらつきは {{jitter}} ms です。Wi-Fi では再送や電波干渉で遅延が上下し、これがフレームレートの乱れとして見えます。",
+      "throughputLow": "転送速度の中央値が {{median}} Mbps で、1080p60 に必要な {{required}} Mbps を下回っています。解像度や FPS を下げるか、有線接続をお試しください。",
+      "throughputTight": "転送速度の中央値は {{median}} Mbps です。1080p60 は動きますが余裕が少なく、ほかの通信と重なるとカクつきます。",
+      "throughputVariance": "平均は {{median}} Mbps ですが、最低では {{min}} Mbps まで落ちています（{{drop}}% の落ち込み）。平均が良くても、この落ち込みの間にフレームが落ちます。",
+      "band24": "2.4GHz 帯は干渉と速度不足が起きやすい帯域です。5GHz または 6GHz に切り替えてください。",
+      "linkSpeedLow": "端末とルーターの間のリンク速度が {{link}} Mbps です。届いている電波が弱い可能性があります。",
+      "channelWidthNarrow": "チャンネル幅が {{width}} MHz と狭くなっています。ルーター側で 80MHz 以上に設定できるか確認してください。",
+      "signalWeak": "電波強度が {{signal}} dBm と弱めです。距離を縮めるか、中継機ではなく有線のアクセスポイントをご検討ください。",
+      "noUdp": "UDP が通っていません。WebRTC のストリーミングは UDP 前提で、TCP に落ちると遅延とカクつきが増えます。",
+      "healthy": "計測できた範囲では、この回線に問題は見つかりませんでした。カクつきが続く場合は、計測中でないときの映像設定（解像度・FPS・ビットレート上限）をご確認ください。"
+    },
+    "suggestion": "この回線では、ビデオ設定のビットレート上限を {{mbps}} Mbps 程度にするのが安全です。上限を下げると、ルーターの待ち行列が溜まりにくくなりカクつきが減ります。",
+    "link": {
+      "title": "Wi-Fi リンクの情報",
+      "band": "帯域（2.4 / 5 / 6GHz）",
+      "effectiveType": "ブラウザの回線種別",
+      "downlink": "ブラウザ推定の下り速度",
+      "udp": "UDP（WebRTC）",
+      "udpOk": "利用可能",
+      "udpBlocked": "利用不可",
+      "unavailable": "取得できません",
+      "hint": "ブラウザは Wi-Fi の帯域・チャンネル・リンク速度をページに公開しません。これらはルーターの管理画面でご確認ください。ここに出るのは、ブラウザが推定値として公開している情報だけです。"
+    },
+    "requirements": {
+      "title": "このアプリが回線に要求する速度",
+      "body": "GeForce NOW のストリームは常時この程度の帯域を使い続けます。速度テストの一瞬の最高値ではなく、持続できる値で判断してください。",
+      "enough": "余裕あり",
+      "tight": "余裕なし",
+      "pixels": "この画面は {{width}}×{{height}} px（{{megapixels}} MP）で描画されています。表示サイズに対して解像度が高すぎると、帯域だけを使います。"
+    },
+    "checks": {
+      "title": "順に試すこと",
+      "body": "計測で原因が分かったら、次の順で切り分けると早く解決します。",
+      "measured": "このページの推奨値までビットレート上限を下げ、もう一度プレイしてカクつきが減るか確認する。",
+      "settings": "ビデオ設定で解像度と FPS を 1080p60 に固定し、コーデックを H.265（HEVC）にする。同じ画質で必要な帯域が減ります。",
+      "router": "ルーターの QoS / SQM（Smart Queue Management）を有効にする。バッファブロートはこれで大きく改善することがあります。",
+      "wired": "PC を LAN ケーブルでルーターに直結する。Wi-Fi を経由しないだけで、遅延のばらつきは多くの場合なくなります。",
+      "band": "5GHz / 6GHz に接続し、ルーターの近くで試す。2.4GHz は混雑しやすく、リンク速度も伸びません。"
+    }
   }
 }
