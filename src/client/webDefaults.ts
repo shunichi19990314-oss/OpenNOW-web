@@ -257,7 +257,6 @@ export const WEB_DEFAULT_SETTINGS: Settings = {
   enableL4S: false,
   enableCloudGsync: false,
   nativeTransitionDiagnostics: undefined,
-  discordRichPresence: false,
   queueNotifications: true,
   adaptiveBitrate: true,
   // Desktop default. `readSettings` in api.ts flips this to true on a
@@ -267,9 +266,6 @@ export const WEB_DEFAULT_SETTINGS: Settings = {
   // Resolved against the device on first load (`readSettings`); `desktop` is
   // the default for everything that cannot report a touchscreen.
   interactionMode: "desktop",
-  autoCheckForUpdates: false,
-  updateChannel: "stable",
   allowEscapeToExitFullscreen: false,
-  lastSeenReleaseHighlightsVersion: "0.5.1-web",
   videoShader: { ...DEFAULT_VIDEO_SHADER_SETTINGS },
 };

@@ -6,7 +6,6 @@ import { AnimatePresence, m } from "motion/react";
 import type {
   ActiveSessionInfo,
   AuthSession,
-  DirectLaunchRequest,
   ExistingSessionStrategy,
   GameInfo,
   LoginProvider,
@@ -84,10 +83,6 @@ import {
   resolveInteractionCapabilities,
   resolveInteractionMode,
 } from "./lib/touchDevices";
-import {
-  createSyntheticDirectLaunchGame,
-  findDirectLaunchTarget,
-} from "./lib/directLaunch";
 import {
   defaultVariantId,
   findSessionContextForAppId,
@@ -308,21 +303,16 @@ export function App(): JSX.Element {
     enablePersistingInGameSettings: false,
     enableL4S: false,
     enableCloudGsync: false,
-    discordRichPresence: false,
     queueNotifications: true,
     adaptiveBitrate: true,
     touchGamepadEnabled: false,
     // Resolved against the device on first load (`readSettings`); `desktop` is
     // the default for everything that cannot report a touchscreen.
     interactionMode: "desktop",
-    autoCheckForUpdates: true,
-    updateChannel: "stable",
-    lastSeenReleaseHighlightsVersion: "",
     videoShader: { ...DEFAULT_VIDEO_SHADER_SETTINGS },
   });
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [releaseHighlightsPayload, setReleaseHighlightsPayload] = useState<ReleaseHighlightsPayload | null>(null);
-  const [releaseHighlightsIsAuto, setReleaseHighlightsIsAuto] = useState(false);
   const activeSessionProxyUrl = useMemo(
     () => getEnabledSessionProxyUrl(settings),
     [settings.sessionProxyEnabled, settings.sessionProxyUrl],
@@ -358,10 +348,8 @@ export function App(): JSX.Element {
   const [isTerminatingNavbarSession, setIsTerminatingNavbarSession] = useState(false);
   const [launchError, setLaunchError] = useState<LaunchErrorState | null>(null);
   const [settingsFocusSection, setSettingsFocusSection] = useState<SettingsSectionId | undefined>();
-  const [pendingDirectLaunchRequest, setPendingDirectLaunchRequest] = useState<DirectLaunchRequest | null>(null);
   // Argument-driven launches always use the console (big picture) experience for this run,
   // without persisting the user's Controller Mode setting.
-  const [directLaunchConsoleMode, setDirectLaunchConsoleMode] = useState(false);
   const [queueModalGame, setQueueModalGame] = useState<GameInfo | null>(null);
   const [queueModalData, setQueueModalData] = useState<PrintedWasteQueueData | null>(null);
   const [sessionStartedAtMs, setSessionStartedAtMs] = useState<number | null>(null);
@@ -578,13 +566,10 @@ export function App(): JSX.Element {
   const sessionRef = useRef<SessionInfo | null>(null);
   const regionsRequestRef = useRef(0);
   const launchInFlightRef = useRef(false);
-  const directLaunchAttemptIdRef = useRef<string | null>(null);
-  const handledDirectLaunchIdsRef = useRef<Set<string>>(new Set());
   const runtimeSnapshotRef = useRef<RuntimeSnapshot | null>(loadRuntimeSnapshot());
   /** Joins concurrent claim/resume calls for the same Cloud session id (single CloudMatch RESUME + signaling). */
   const claimResumePromisesRef = useRef<Map<string, Promise<void>>>(new Map());
   const launchAbortRef = useRef(false);
-  const discordStreamingActivitySessionRef = useRef<string | null>(null);
   const streamStatusRef = useRef<StreamStatus>(streamStatus);
   const nativeInputProtocolVersionRef = useRef<number | null>(null);
   const stableRecoveryResetTimerRef = useRef<number | null>(null);
@@ -692,7 +677,7 @@ export function App(): JSX.Element {
     setIsResumingNavbarSession,
   });
 
-  const effectiveControllerModeForCatalog = settings.controllerMode || directLaunchConsoleMode;
+  const effectiveControllerModeForCatalog = settings.controllerMode;
   const effectiveStreamingBaseUrlForCatalog = settings.region.trim()
     ? settings.region
     : (selectedProvider?.streamingServiceUrl ?? "");
@@ -783,31 +768,6 @@ export function App(): JSX.Element {
     return remoteStreamWarning ?? visibleLocalSessionTimerWarning;
   }, [remoteStreamWarning, visibleLocalSessionTimerWarning]);
 
-  const queueDirectLaunchRequest = useCallback((request: DirectLaunchRequest | null): void => {
-    if (!request || handledDirectLaunchIdsRef.current.has(request.id)) return;
-    setDirectLaunchConsoleMode(true);
-    setPendingDirectLaunchRequest((previous) => previous?.id === request.id ? previous : request);
-  }, []);
-
-  useEffect(() => {
-    const unsubscribe = window.openNow.onDirectLaunchRequest(queueDirectLaunchRequest);
-    void window.openNow.getPendingDirectLaunchRequest()
-      .then(queueDirectLaunchRequest)
-      .catch((error) => {
-        console.warn("Failed to read pending direct launch request:", error);
-      });
-    return unsubscribe;
-  }, [queueDirectLaunchRequest]);
-
-  // Subscribe to automatic release-highlights events pushed from main process
-  useEffect(() => {
-    const unsubscribe = window.openNow.onReleaseHighlightsShow((payload) => {
-      setReleaseHighlightsPayload(payload);
-      setReleaseHighlightsIsAuto(true);
-    });
-    return unsubscribe;
-  }, []);
-
   const resetLaunchRuntime = useCallback((options?: {
     keepLaunchError?: boolean;
     keepStreamingContext?: boolean;
@@ -831,7 +791,6 @@ export function App(): JSX.Element {
     offerReceivedForLaunchRef.current = false;
     latestIceConnectionStateRef.current = "new";
     pendingControlledDisconnectsRef.current = 0;
-    discordStreamingActivitySessionRef.current = null;
     signalingRecoveryRef.current.attemptCount = 0;
     signalingRecoveryRef.current.inFlight = null;
     signalingRecoveryRef.current.appId = null;
@@ -858,39 +817,14 @@ export function App(): JSX.Element {
       setLaunchError(null);
     }
 
-    // Clear Discord activity when returning to idle state
-    if (settings.discordRichPresence) {
-      void window.openNow.clearDiscordActivity();
-    }
     runtimeSnapshotRef.current = null;
     clearRuntimeSnapshot();
-  }, [diagnosticsStore, resetStatsOverlayToPreference, settings.discordRichPresence]);
+  }, [diagnosticsStore, resetStatsOverlayToPreference]);
 
   resetLaunchRuntimeRef.current = resetLaunchRuntime;
 
-  const markDiscordStreamStarted = useCallback((): void => {
-    if (!settings.discordRichPresence) {
-      return;
-    }
-
-    const activeSession = sessionRef.current;
-    if (!activeSession || discordStreamingActivitySessionRef.current === activeSession.sessionId) {
-      return;
-    }
-
-    const gameName = (streamingGameRef.current?.title || activeSession.appId || "Game").trim();
-    discordStreamingActivitySessionRef.current = activeSession.sessionId;
-    void window.openNow.setDiscordActivity({
-      gameName,
-      kind: "streaming",
-      appId: activeSession.appId,
-      startTimestampMs: Date.now(),
-    });
-  }, [settings.discordRichPresence]);
-
-  // Console shell is active when the user enabled Controller Mode or the app was
-  // launched with a direct-launch argument (frontend / big picture usage).
-  const effectiveControllerMode = settings.controllerMode || directLaunchConsoleMode;
+  // Console shell is active when the user enabled Controller Mode.
+  const effectiveControllerMode = settings.controllerMode;
 
   const buildCurrentStreamSettings = useCallback((subscriptionOverride?: SubscriptionInfo | null): StreamSettings => {
     const currentSubscription = subscriptionOverride === undefined ? subscriptionInfo : subscriptionOverride;
@@ -928,7 +862,7 @@ export function App(): JSX.Element {
       nativeCloudGsyncMode: settings.nativeCloudGsyncMode,
       nativeTransitionDiagnostics: settings.nativeTransitionDiagnostics,
       appLaunchMode:
-        settings.controllerMode || settings.launchInConsoleMode || directLaunchConsoleMode
+        settings.controllerMode || settings.launchInConsoleMode
           ? "gamepadFriendly"
           : "default",
     };
@@ -937,7 +871,6 @@ export function App(): JSX.Element {
     settings.codec,
     settings.colorQuality,
     settings.controllerMode,
-    directLaunchConsoleMode,
     settings.enableCloudGsync,
     settings.enableL4S,
     settings.fps,
@@ -1626,22 +1559,6 @@ export function App(): JSX.Element {
     };
   }, []);
 
-  // Listen for fullscreen toggle from main process.
-  useEffect(() => {
-    const unsubscribe = window.openNow.onToggleFullscreen(() => {
-      void toggleSessionFullscreen();
-    });
-    return () => unsubscribe();
-  }, [toggleSessionFullscreen]);
-
-  // Escape-hold (and other explicit exit requests) from main — never toggle back on.
-  useEffect(() => {
-    const unsubscribe = window.openNow.onExitFullscreen(() => {
-      void setSessionFullscreen(false);
-    });
-    return () => unsubscribe();
-  }, [setSessionFullscreen]);
-
   const autoFullscreenRequestedRef = useRef(false);
 
   useEffect(() => {
@@ -2012,21 +1929,6 @@ export function App(): JSX.Element {
       console.warn("Failed to quit application:", error);
     });
   }, [persistRuntimeSnapshotNow]);
-
-  // Argument-driven (direct) launches behave like a console frontend session:
-  // when the streamed session ends cleanly, close OpenNOW and return to the caller.
-  const directLaunchSessionSeenRef = useRef(false);
-  useEffect(() => {
-    if (!directLaunchConsoleMode) return;
-    if (streamStatus !== "idle") {
-      directLaunchSessionSeenRef.current = true;
-      return;
-    }
-    if (!directLaunchSessionSeenRef.current) return;
-    if (launchError) return; // Keep the app open so the failure stays visible.
-    console.log("[DirectLaunch] Session ended; quitting OpenNOW");
-    handleExitApp();
-  }, [directLaunchConsoleMode, streamStatus, launchError, handleExitApp]);
 
   const handleMicrophoneModeChange = useCallback((value: import("@shared/gfn").MicrophoneMode) => {
     // Keep UI responsive while still surfacing persistence failures.
@@ -2557,7 +2459,6 @@ export function App(): JSX.Element {
       );
       setLaunchError(null);
       setStreamStatus("streaming");
-      markDiscordStreamStarted();
       scheduleStableRecoveryReset(activeSession.sessionId);
     };
 
@@ -2635,7 +2536,6 @@ export function App(): JSX.Element {
             });
             setLaunchError(null);
             setStreamStatus("streaming");
-            markDiscordStreamStarted();
             scheduleStableRecoveryReset(activeSession.sessionId);
             console.log(
               "[Stream] Offer applied; use [WebRTC] logs for ICE/video dimensions. signalingServer=%s media=%s",
@@ -2866,7 +2766,7 @@ export function App(): JSX.Element {
     });
 
     return () => unsubscribe();
-  }, [attemptSessionRecovery, diagnosticsStore, handleExpectedNativeSessionClose, markDiscordStreamStarted, nativeInputBridgeReady, refreshNavbarActiveSession, resetLaunchRuntime, scheduleStableRecoveryReset, settings, streamMicLevel, streamVolume, t]);
+  }, [attemptSessionRecovery, diagnosticsStore, handleExpectedNativeSessionClose, nativeInputBridgeReady, refreshNavbarActiveSession, resetLaunchRuntime, scheduleStableRecoveryReset, settings, streamMicLevel, streamVolume, t]);
 
   // Play game handler
   const handlePlayGame = useCallback(async (game: GameInfo, options?: { bypassGuards?: boolean; streamingBaseUrl?: string; variantId?: string }) => {
@@ -3275,113 +3175,13 @@ export function App(): JSX.Element {
     warmNativeStreamerForLaunch,
   ]);
 
-  useEffect(() => {
-    const request = pendingDirectLaunchRequest;
-    if (!request || handledDirectLaunchIdsRef.current.has(request.id)) return;
-    if (!authSession || isInitializing || isLoadingCatalog || isLoadingLibrary) return;
-    if (
-      launchInFlightRef.current ||
-      streamStatus !== "idle" ||
-      isResumingNavbarSession ||
-      isTerminatingNavbarSession ||
-      navbarSessionActionInFlightRef.current
-    ) {
-      return;
-    }
-    if (directLaunchAttemptIdRef.current === request.id) return;
-
-    directLaunchAttemptIdRef.current = request.id;
-    let cancelled = false;
-
-    const launch = async (): Promise<void> => {
-      let target = findDirectLaunchTarget(request, allKnownGames, variantByGameId);
-      const token = authSession.tokens.idToken ?? authSession.tokens.accessToken;
-
-      if (!target && request.title && token) {
-        try {
-          const searchResult = await window.openNow.browseCatalog({
-            token,
-            providerStreamingBaseUrl: effectiveStreamingBaseUrl,
-            proxyUrl: activeSessionProxyUrl,
-            searchQuery: request.title,
-            sortId: "relevance",
-            filterIds: [],
-            fetchCount: 25,
-          });
-          target = findDirectLaunchTarget(request, searchResult.games, variantByGameId);
-        } catch (error) {
-          console.warn("Direct launch catalog search failed:", error);
-        }
-      }
-
-      const requestedAppId = request.appId && isNumericId(request.appId) ? request.appId : undefined;
-      if (!target && requestedAppId) {
-        target = {
-          game: createSyntheticDirectLaunchGame(request, requestedAppId),
-          variantId: requestedAppId,
-        };
-      }
-
-      if (cancelled) return;
-
-      if (
-        launchInFlightRef.current ||
-        streamStatusRef.current !== "idle" ||
-        navbarSessionActionInFlightRef.current
-      ) {
-        directLaunchAttemptIdRef.current = null;
-        return;
-      }
-
-      handledDirectLaunchIdsRef.current.add(request.id);
-      directLaunchAttemptIdRef.current = null;
-      setPendingDirectLaunchRequest((previous) => previous?.id === request.id ? null : previous);
-
-      if (!target) {
-        const requestedName = request.title?.trim() || request.appId || t("app.labels.game");
-        setLaunchError({
-          stage: "queue",
-          title: t("errors.directLaunchNotFoundTitle"),
-          description: t("errors.directLaunchNotFoundDescription", { value: requestedName }),
-        });
-        return;
-      }
-
-      void handlePlayGame(target.game, { variantId: target.variantId });
-    };
-
-    void launch();
-
-    return () => {
-      cancelled = true;
-      if (directLaunchAttemptIdRef.current === request.id) {
-        directLaunchAttemptIdRef.current = null;
-      }
-    };
-  }, [
-    allKnownGames,
-    activeSessionProxyUrl,
-    authSession,
-    effectiveStreamingBaseUrl,
-    handlePlayGame,
-    isInitializing,
-    isLoadingCatalog,
-    isLoadingLibrary,
-    isResumingNavbarSession,
-    isTerminatingNavbarSession,
-    pendingDirectLaunchRequest,
-    streamStatus,
-    t,
-    variantByGameId,
-  ]);
-
   // Gate handler: shows queue server modal for FREE-tier users before launching
   const handleInitiatePlay = useCallback(async (game: GameInfo) => {
     const effectiveTier = normalizeMembershipTier(
       subscriptionInfo?.membershipTier ?? authSession?.user.membershipTier,
     );
     // Cards already refuse the click; this is the backstop for the paths that
-    // bypass them (command palette, direct launch, context menu). Nothing is
+    // bypass them (command palette, context menu). Nothing is
     // sent to the provider — the account cannot launch the title anyway.
     const access = resolveGameAccess(game, effectiveTier);
     if (isGameLockedForAccount(access)) {
@@ -4306,7 +4106,6 @@ export function App(): JSX.Element {
     void window.openNow.getReleaseHighlights()
       .then((payload) => {
         setReleaseHighlightsPayload(payload);
-        setReleaseHighlightsIsAuto(false);
       })
       .catch((error) => {
         console.warn("[App] Failed to fetch release highlights:", error);
@@ -4337,14 +4136,8 @@ export function App(): JSX.Element {
   }, []);
 
   const handleDismissReleaseHighlights = useCallback((): void => {
-    if (releaseHighlightsIsAuto) {
-      void window.openNow.ackReleaseHighlights().catch((err) => {
-        console.warn("[App] Failed to ack release highlights:", err);
-      });
-    }
     setReleaseHighlightsPayload(null);
-    setReleaseHighlightsIsAuto(false);
-  }, [releaseHighlightsIsAuto]);
+  }, []);
 
   const handleSettingsExitComplete = useCallback((): void => {
     setSettingsMounted(false);

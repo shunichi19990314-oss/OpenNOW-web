@@ -391,7 +391,6 @@
       "input": "Ввод",
       "interface": "Интерфейс",
       "about": "О",
-      "thanks": "Спасибо",
       "ai": "AI"
     },
     "region": {
@@ -520,8 +519,6 @@
       "controllerModeHint": "Use a large-screen console-style shell with controller button hints and a horizontal library layout.",
       "escapeExitsFullscreen": "Escape Выход из полноэкранного режима",
       "escapeExitsFullscreenHint": "Если эта функция включена, нажатие Escape приведет к выходу из полноэкранного режима. Если отключено (по умолчанию), Escape перенаправляется в игру, пока указатель мыши заблокирован.",
-      "discordRichPresence": "Богатое присутствие Discord",
-      "discordRichPresenceHint": "Покажите игру, которую вы транслируете, как свою активность в Discord, включая прошедшее время.",
       "posterSize": "Размер плаката",
       "posterSizeHint": "Adjusts game posters in real time across the library.",
       "showSessionTimeRemainingInStatsOverlay": "Session Time in Stats Overlay",
@@ -603,21 +600,6 @@
       "lowestLatency": "Самая низкая задержка",
       "smoothGsync": "Плавная G-синхронизация",
       "framePacingHint": "Самая низкая задержка позволяет избежать ритма G-Sync и лучше всего подходит для ощущения мыши. Smooth G-Sync может уменьшить разрывы изображения, но может ограничивать рендеринг частотой обновления монитора."
-    },
-    "thanks": {
-      "title": "Спасибо за помощь OpenNOW в развитии",
-      "subtitle": "OpenNOW формируется участниками, создающими клиент, и сторонниками, поддерживающими проект за кулисами.",
-      "contributor": "Автор",
-      "supporter": "Сторонник",
-      "communityDataUnavailable": "Данные сообщества недоступны.",
-      "contributorsTitle": "Авторы",
-      "contributorsSubtitle": "Люди улучшают OpenNOW в коде, исправлениях и функциях.",
-      "supportersTitle": "Сторонники",
-      "supportersSubtitle": "Публичные спонсоры GitHub, поддерживающие работу, а также частные сторонники, если таковые имеются.",
-      "loadingContributors": "Загрузка участников с GitHub...",
-      "loadingSupporters": "Загрузка сторонников от спонсоров GitHub...",
-      "noContributors": "В данный момент не может быть показано ни одного автора.",
-      "noSupporters": "В данный момент не может быть показано ни одного сторонника."
     },
     "ai": {
       "title": "AI player",

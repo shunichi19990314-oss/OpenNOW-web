@@ -153,7 +153,7 @@ describe("Japanese UI has no hard-coded English", () => {
       "settings.audio.permissionUnavailable", "settings.audio.permissionDeniedRetry",
       "settings.audio.devicesUnavailable", "settings.nativeStreamer.autoBackendDescription",
       "settings.nativeStreamer.directx11Description", "settings.nativeStreamer.directx12Description",
-      "settings.thanks.loadFailed", "app.units.lessThanMinute", "app.units.hoursMinutes",
+      "app.units.lessThanMinute", "app.units.hoursMinutes",
       // Raw GeForce NOW enums and the server's unknown-store placeholder.
       "library.playType.freeToPlay", "library.playType.installToPlay",
       "library.playType.readyToPlay", "library.playType.premium", "library.playType.subscription",
@@ -165,7 +165,7 @@ describe("Japanese UI has no hard-coded English", () => {
       "library.controlLabels.touch",
       "library.cloudStore", "gameCard.unknownStore",
       "stream.stats.notAvailable", "stream.stats.notMeasured",
-      "sidebar.untitledRecording", "settings.thanks.privateSupporterName",
+      "sidebar.untitledRecording",
     ];
     const read = (tree: Record<string, unknown>, key: string): unknown =>
       key.split(".").reduce<unknown>(
@@ -226,7 +226,7 @@ describe("Japanese UI has no hard-coded English", () => {
 
   it("has no English-only prose left in the Japanese bundle", () => {
     // Product names ("GitHub Sponsors") are fine; full English sentences are not.
-    const allowed = new Set(["settings.thanks.githubSponsors"]);
+    const allowed = new Set<string>([]);
     const flatten = (tree: Record<string, unknown>, prefix = ""): Array<[string, string]> =>
       Object.entries(tree).flatMap(([key, value]) => {
         const path = prefix ? `${prefix}.${key}` : key;

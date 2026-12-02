@@ -391,7 +391,6 @@
       "input": "Giriş",
       "interface": "Arayüz",
       "about": "Hakkında",
-      "thanks": "teşekkürler",
       "ai": "AI"
     },
     "region": {
@@ -520,8 +519,6 @@
       "controllerModeHint": "Use a large-screen console-style shell with controller button hints and a horizontal library layout.",
       "escapeExitsFullscreen": "Kaçış Tam Ekrandan Çıkıyor",
       "escapeExitsFullscreenHint": "Etkinleştirildiğinde Escape tuşuna basıldığında tam ekrandan çıkılır. Devre dışı bırakıldığında (varsayılan), fare işaretçi kilitliyken Escape oyuna iletilir.",
-      "discordRichPresence": "Discord Zengin Durumu",
-      "discordRichPresenceHint": "Yayınladığınız oyunu, geçen süre de dahil olmak üzere Discord etkinliğiniz olarak gösterin.",
       "posterSize": "Poster Boyutu",
       "posterSizeHint": "Adjusts game posters in real time across the library.",
       "showSessionTimeRemainingInStatsOverlay": "Session Time in Stats Overlay",
@@ -603,21 +600,6 @@
       "lowestLatency": "En Düşük Gecikme",
       "smoothGsync": "Sorunsuz G-Sync",
       "framePacingHint": "En Düşük Gecikme, G-Sync hızını önler ve fare hissi açısından en iyisidir. Sorunsuz G-Sync yırtılmayı azaltabilir ancak görüntü oluşturmayı monitörün yenileme hızına sınırlayabilir."
-    },
-    "thanks": {
-      "title": "OpenNOW'in büyümesine yardımcı olduğunuz için teşekkürler",
-      "subtitle": "OpenNOW, müşteriyi oluşturan katkıda bulunanlar ve projeyi perde arkasında destekleyen destekçiler tarafından şekillendirilir.",
-      "contributor": "Katkıda Bulunan",
-      "supporter": "Destekçi",
-      "communityDataUnavailable": "Topluluk verileri kullanılamıyor",
-      "contributorsTitle": "Katkıda Bulunanlar",
-      "contributorsSubtitle": "İnsanlar OpenNOW'i kod, düzeltmeler ve özellikler açısından geliştiriyor.",
-      "supportersTitle": "Destekçiler",
-      "supportersSubtitle": "Çalışmayı destekleyen Genel GitHub Sponsorları ve mümkün olduğunda özel destekçiler.",
-      "loadingContributors": "GitHub'dan katkıda bulunanlar yükleniyor...",
-      "loadingSupporters": "GitHub Sponsorlarından destekçiler yükleniyor...",
-      "noContributors": "Şu anda hiçbir katkıda bulunan gösterilemiyor.",
-      "noSupporters": "Şu anda hiçbir taraftar gösterilemiyor."
     },
     "ai": {
       "title": "AI player",

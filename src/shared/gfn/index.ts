@@ -13,7 +13,6 @@ export * from "./settings";
 export * from "./entitlements";
 export * from "./subscription";
 export * from "./auth";
-export * from "./thankYou";
 export * from "./catalog";
 export * from "./session";
 export * from "./signaling";

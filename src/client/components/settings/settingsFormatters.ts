@@ -1,7 +1,6 @@
 import type {
   AspectRatio,
   EntitledResolution,
-  AppUpdaterState,
   NativeStreamerStatus,
   NativeVideoBackendCapability,
   NativeVideoBackendPreference,
@@ -448,44 +447,6 @@ export function formatStorageGb(value: number | undefined): string | null {
   return `${display} GB`;
 }
 
-export function formatUpdaterTimestamp(value?: number): string | null {
-  if (!value) return null;
-  try {
-    return new Date(value).toLocaleString("ja-JP");
-  } catch {
-    return null;
-  }
-}
-
-export function getUpdaterBadgeLabel(state: AppUpdaterState): string {
-  switch (state.status) {
-    case "disabled":
-      return "パッケージ版のみ";
-    case "idle":
-      return "待機中";
-    case "checking":
-      return "確認中";
-    case "available":
-      return "アップデートあり";
-    case "not-available":
-      return "最新です";
-    case "downloading":
-      return "ダウンロード中";
-    case "downloaded":
-      return "インストール準備完了";
-    case "error":
-      return "エラー";
-    default:
-      return "待機中";
-  }
-}
-
-export function formatGameAccountSyncDate(value: string | undefined): string | null {
-  if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleString("ja-JP");
-}
 
 export function saveCachedEntitledResolutions(cache: EntitledResolutionsCache): void {
   try {

@@ -391,7 +391,6 @@
       "input": "Entrada",
       "interface": "Interfaz",
       "about": "Acerca de",
-      "thanks": "gracias",
       "ai": "AI"
     },
     "region": {
@@ -520,8 +519,6 @@
       "controllerModeHint": "Use a large-screen console-style shell with controller button hints and a horizontal library layout.",
       "escapeExitsFullscreen": "Escape sale de pantalla completa",
       "escapeExitsFullscreenHint": "Cuando está habilitado, al presionar Escape se saldrá de la pantalla completa. Cuando está deshabilitado (predeterminado), Escape se reenvía al juego mientras el mouse está bloqueado.",
-      "discordRichPresence": "Presencia rica en discordia",
-      "discordRichPresenceHint": "Muestra el juego que estás transmitiendo como tu actividad de Discord, incluido el tiempo transcurrido.",
       "posterSize": "Tamaño del póster",
       "posterSizeHint": "Adjusts game posters in real time across the library.",
       "showSessionTimeRemainingInStatsOverlay": "Session Time in Stats Overlay",
@@ -603,21 +600,6 @@
       "lowestLatency": "Latencia más baja",
       "smoothGsync": "Sincronización G fluida",
       "framePacingHint": "La latencia más baja evita el ritmo G-Sync y es mejor para la sensación del mouse. Smooth G-Sync puede reducir el desgarro, pero puede limitar la representación en la frecuencia de actualización del monitor."
-    },
-    "thanks": {
-      "title": "Gracias por ayudar a OpenNOW a crecer",
-      "subtitle": "OpenNOW está formado por contribuyentes que construyen el cliente y partidarios que respaldan el proyecto entre bastidores.",
-      "contributor": "Colaborador",
-      "supporter": "Partidario",
-      "communityDataUnavailable": "Datos de la comunidad no disponibles",
-      "contributorsTitle": "Colaboradores",
-      "contributorsSubtitle": "Personas que mejoran OpenNOW en código, correcciones y características.",
-      "supportersTitle": "Partidarios",
-      "supportersSubtitle": "Patrocinadores públicos de GitHub que respaldan el trabajo, además de patrocinadores privados cuando estén disponibles.",
-      "loadingContributors": "Cargando colaboradores de GitHub...",
-      "loadingSupporters": "Cargando seguidores de patrocinadores de GitHub...",
-      "noContributors": "No se han podido mostrar contribuyentes en este momento.",
-      "noSupporters": "No se han podido mostrar seguidores en este momento."
     },
     "ai": {
       "title": "AI player",

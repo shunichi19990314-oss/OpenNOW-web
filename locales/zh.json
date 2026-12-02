@@ -391,7 +391,6 @@
       "input": "输入",
       "interface": "接口",
       "about": "关于",
-      "thanks": "谢谢",
       "ai": "AI"
     },
     "region": {
@@ -520,8 +519,6 @@
       "controllerModeHint": "Use a large-screen console-style shell with controller button hints and a horizontal library layout.",
       "escapeExitsFullscreen": "Escape 退出全屏",
       "escapeExitsFullscreenHint": "启用后，按 Esc 键将退出全屏。禁用时（默认），当鼠标指针锁定时，Escape 将转发到游戏。",
-      "discordRichPresence": "不和谐丰富的存在",
-      "discordRichPresenceHint": "显示您正在流式传输的游戏作为您的 Discord 活动，包括已用时间。",
       "posterSize": "海报尺寸",
       "posterSizeHint": "Adjusts game posters in real time across the library.",
       "showSessionTimeRemainingInStatsOverlay": "Session Time in Stats Overlay",
@@ -603,21 +600,6 @@
       "lowestLatency": "最低延迟",
       "smoothGsync": "平滑的 G 同步",
       "framePacingHint": "最低延迟可避免 G-Sync 节奏，并且最适合鼠标感觉。平滑的 G-Sync 可以减少撕裂，但可能会限制显示器刷新率的渲染。"
-    },
-    "thanks": {
-      "title": "感谢您帮助 OpenNOW 成长",
-      "subtitle": "OpenNOW 由构建客户端的贡献者和幕后支持该项目的支持者共同塑造。",
-      "contributor": "贡献者",
-      "supporter": "支持者",
-      "communityDataUnavailable": "社区数据不可用",
-      "contributorsTitle": "贡献者",
-      "contributorsSubtitle": "人们在代码、修复和功能方面改进了 OpenNOW。",
-      "supportersTitle": "支持者",
-      "supportersSubtitle": "支持这项工作的公共 GitHub 赞助商，以及可用的私人支持者。",
-      "loadingContributors": "正在从 GitHub 加载贡献者...",
-      "loadingSupporters": "正在从 GitHub 赞助商加载支持者...",
-      "noContributors": "目前无法显示任何贡献者。",
-      "noSupporters": "目前无法显示任何支持者。"
     },
     "ai": {
       "title": "AI player",
