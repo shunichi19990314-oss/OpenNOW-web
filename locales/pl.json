@@ -391,7 +391,6 @@
       "input": "Wejście",
       "interface": "Interfejs",
       "about": "O programie",
-      "thanks": "Podziękowania",
       "ai": "AI"
     },
     "region": {
@@ -520,8 +519,6 @@
       "controllerModeHint": "Use a large-screen console-style shell with controller button hints and a horizontal library layout.",
       "escapeExitsFullscreen": "Escape wychodzi z pełnego ekranu",
       "escapeExitsFullscreenHint": "Gdy włączone, naciśnięcie klawisza Escape spowoduje wyjście z trybu pełnoekranowego. Gdy wyłączone (domyślnie), Escape jest przekazywany do gry, gdy kursor myszy jest zablokowany.",
-      "discordRichPresence": "Discord Rich Presence",
-      "discordRichPresenceHint": "Pokazuj grę, którą streamujesz, jako aktywność na Discordzie, wraz z czasem trwania.",
       "posterSize": "Rozmiar plakatu",
       "posterSizeHint": "Adjusts game posters in real time across the library.",
       "showSessionTimeRemainingInStatsOverlay": "Session Time in Stats Overlay",
@@ -603,21 +600,6 @@
       "lowestLatency": "Najniższe opóźnienie",
       "smoothGsync": "Wygładzona synchronizacja-G",
       "framePacingHint": "Najniższe opóźnienie pozwala na uniknięcie tempa G-Sync i jest najlepsze dla poczucia myszy. Wygładzanie G-Sync może zmniejszyć rozdarcie, ale może zablokować częstotliwość odświeżania monitora."
-    },
-    "thanks": {
-      "title": "Dziękujemy za pomoc w rozwoju OpenNOW",
-      "subtitle": "OpenNOW kształtuje się przez współtwórców budujących klienta i wspierających projekt za scenami.",
-      "contributor": "Kontrybutor",
-      "supporter": "Wspierający",
-      "communityDataUnavailable": "Dane społeczności niedostępne",
-      "contributorsTitle": "Współtwórcy",
-      "contributorsSubtitle": "Osoby rozwijające OpenNOW kodem, poprawkami i nowymi funkcjami.",
-      "supportersTitle": "Wspierający",
-      "supportersSubtitle": "Publiczni sponsorzy GitHub wspierają pracę, a także prywatni wspierający, jeśli są dostępne.",
-      "loadingContributors": "Ładowanie współtwórców z GitHub...",
-      "loadingSupporters": "Ładowanie zwolenników z GitHub Sponsors...",
-      "noContributors": "W tej chwili nie można wyświetlić żadnych współtwórców.",
-      "noSupporters": "W tej chwili nie można pokazać żadnych wspierających."
     },
     "ai": {
       "title": "AI player",

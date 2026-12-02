@@ -11,13 +11,10 @@ export type SettingsNavGroup = {
   items: SettingsNavItem[];
 };
 
-export type ThanksLoadState = "idle" | "loading" | "loaded" | "error";
 export type StorageResetState = "idle" | "resetting" | "success" | "error";
-export type GameAccountBusyAction = "link" | "unlink" | "resync";
 
 export type SettingsSectionId =
   | "account"
-  | "stores"
   | "subscription"
   | "recording"
   | "console"
@@ -26,13 +23,10 @@ export type SettingsSectionId =
   | "audio"
   | "input"
   | "interface"
-  | "updates"
   | "ai"
-  | "about"
-  | "thanks";
+  | "about";
 export type SettingsSearchScopeId =
   | "account-storage"
-  | "stores"
   | "subscription"
   | "recording"
   | "console"
@@ -43,10 +37,8 @@ export type SettingsSearchScopeId =
   | "audio"
   | "input"
   | "interface"
-  | "updates"
   | "ai"
-  | "about"
-  | "thanks";
+  | "about";
 
 export const SETTINGS_SCOPE_SEARCH_TERMS: Record<SettingsSearchScopeId, readonly string[]> = {
   "account-storage": [
@@ -58,18 +50,6 @@ export const SETTINGS_SCOPE_SEARCH_TERMS: Record<SettingsSearchScopeId, readonly
     "install to play",
     "reset storage",
     "storage reset",
-    "connections",
-    "connected accounts",
-    "game accounts",
-    "link accounts",
-    "unlink accounts",
-    "sync library",
-    "steam",
-    "epic",
-    "ubisoft",
-    "battle.net",
-    "xbox",
-    "gaijin",
     "region",
     "data",
     "games",
@@ -97,23 +77,6 @@ export const SETTINGS_SCOPE_SEARCH_TERMS: Record<SettingsSearchScopeId, readonly
     "screenshot",
     "screenshots",
     "bitrate",
-  ],
-  stores: [
-    "stores",
-    "store",
-    "connections",
-    "connected accounts",
-    "game accounts",
-    "link accounts",
-    "unlink accounts",
-    "sync library",
-    "steam",
-    "epic",
-    "gog",
-    "ubisoft",
-    "battle.net",
-    "xbox",
-    "gaijin",
   ],
   subscription: [
     "subscription",
@@ -245,8 +208,6 @@ export const SETTINGS_SCOPE_SEARCH_TERMS: Record<SettingsSearchScopeId, readonly
     "overlay",
     "library",
     "fullscreen",
-    "discord",
-    "rich presence",
     "poster",
     "session timer",
     "session time left",
@@ -269,19 +230,6 @@ export const SETTINGS_SCOPE_SEARCH_TERMS: Record<SettingsSearchScopeId, readonly
     "api key",
     "model",
   ],
-  updates: [
-    "updates",
-    "update",
-    "version",
-    "release notes",
-    "changelog",
-    "channel",
-    "stable",
-    "nightly",
-    "download",
-    "install",
-    "restart",
-  ],
   about: [
     "about",
     "what's new",
@@ -294,7 +242,6 @@ export const SETTINGS_SCOPE_SEARCH_TERMS: Record<SettingsSearchScopeId, readonly
     "report",
     "redacted",
   ],
-  thanks: ["thanks", "contributors", "supporters", "sponsors", "community"],
 };
 
 /**
@@ -315,7 +262,7 @@ export const SEARCHABLE_SETTING_ROW_KEYS: readonly string[] = [
 ];
 
 export const SETTINGS_SCOPE_LABEL_KEYS: Record<SettingsSearchScopeId, readonly string[]> = {
-  "account-storage": ["settings.sections.account", "settings.accountConnections.title", "settings.persistentStorage.title", "settings.region.title"],
+  "account-storage": ["settings.sections.account", "settings.persistentStorage.title", "settings.region.title"],
   "stream-region": ["settings.sections.stream", "settings.region.title", "settings.queueNotifications"],
   "stream-video": ["settings.sections.stream", "settings.video.title", "settings.videoFilters.title", "settings.video.resolution", "settings.video.colorDepth"],
   "stream-codec-diagnostics": ["settings.sections.stream", "settings.codecDiagnostics.title"],
@@ -326,9 +273,6 @@ export const SETTINGS_SCOPE_LABEL_KEYS: Record<SettingsSearchScopeId, readonly s
   ai: ["settings.sections.ai"],
   console: ["settings.sections.console", "settings.console.title"],
   recording: ["settings.sections.recording", "settings.recording.title"],
-  stores: ["settings.sections.stores", "settings.accountConnections.title"],
   subscription: ["settings.sections.subscription", "settings.subscription.title"],
-  updates: ["settings.sections.updates", "settings.updates.title"],
   about: ["settings.sections.about"],
-  thanks: ["settings.sections.thanks"],
 };

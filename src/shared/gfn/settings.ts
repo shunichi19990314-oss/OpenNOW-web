@@ -13,7 +13,6 @@ import type {
 } from "./nativeStreamer";
 import type { GameLanguage, KeyboardLayout } from "./keyboard";
 import type { VideoShaderSettings } from "./videoShader";
-import type { UpdateChannel } from "./updater";
 import { normalizeStreamPreferences } from "./stream";
 
 export type AppAccentColor = "green" | "blue" | "violet" | "rose" | "coral" | "amber" | "white";
@@ -172,8 +171,6 @@ export interface Settings {
   enableCloudGsync: boolean;
   /** Hidden diagnostics for native transition recovery and 240 FPS server-side stream changes */
   nativeTransitionDiagnostics?: NativeTransitionDiagnostics;
-  /** Show the currently streaming game as Discord Rich Presence activity */
-  discordRichPresence: boolean;
   /**
    * Browser-notification layer for queue events: chime plus a system
    * notification when a queued rig becomes ready or the queue fails while the
@@ -196,14 +193,8 @@ export interface Settings {
    * stored settings and migrated, so an existing choice is not lost.
    */
   interactionMode: InteractionMode;
-  /** Automatically check GitHub Releases for app updates in the background */
-  autoCheckForUpdates: boolean;
-  /** Release channel used for application updates */
-  updateChannel: UpdateChannel;
   /** When true, pressing Escape will exit fullscreen; when false Escape is sent to the game while pointer-locked */
   allowEscapeToExitFullscreen?: boolean;
-  /** Last version for which the release highlights modal was acknowledged (empty = never) */
-  lastSeenReleaseHighlightsVersion: string;
   /** Client-side GPU post-processing shaders applied to the stream (web client mode) */
   videoShader: VideoShaderSettings;
 }

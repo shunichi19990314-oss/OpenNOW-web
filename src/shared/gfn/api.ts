@@ -15,19 +15,11 @@ import type {
 import type {
   CatalogBrowseRequest,
   CatalogBrowseResult,
-  DirectLaunchRequest,
-  GameAccountConnectionsResult,
-  GameAccountOperationRequest,
-  GameAccountOperationResult,
   GameInfo,
   GamePanelResult,
   GamesFetchRequest,
   MarkGameOwnedRequest,
   MarkGameOwnedResult,
-  PersistentStorageLocationsFetchRequest,
-  PersistentStorageLocationsResult,
-  PersistentStorageResetRequest,
-  PersistentStorageResetResult,
   PingResult,
   RegionsFetchRequest,
   ResolveLaunchIdRequest,
@@ -58,8 +50,7 @@ import type {
 } from "./signaling";
 import type { NativeStreamerStatus } from "./nativeStreamer";
 import type { SubscriptionInfo } from "./subscription";
-import type { ThankYouDataResult } from "./thankYou";
-import type { AppUpdaterState, ReleaseHighlightsPayload } from "./updater";
+import type { ReleaseHighlightsPayload } from "./updater";
 import type {
   MediaListingResult,
   RecordingAbortRequest,
@@ -92,12 +83,6 @@ export interface OpenNowApi {
   switchAccount(userId: string): Promise<AuthSession>;
   removeAccount(userId: string): Promise<void>;
   fetchSubscription(input: SubscriptionFetchRequest): Promise<SubscriptionInfo>;
-  fetchPersistentStorageLocations(input?: PersistentStorageLocationsFetchRequest): Promise<PersistentStorageLocationsResult>;
-  resetPersistentStorage(input?: PersistentStorageResetRequest): Promise<PersistentStorageResetResult>;
-  fetchGameAccountConnections(): Promise<GameAccountConnectionsResult>;
-  linkGameAccount(input: GameAccountOperationRequest): Promise<GameAccountOperationResult>;
-  unlinkGameAccount(input: GameAccountOperationRequest): Promise<GameAccountOperationResult>;
-  resyncGameAccount(input: GameAccountOperationRequest): Promise<GameAccountOperationResult>;
   fetchMainGames(input: GamesFetchRequest): Promise<GameInfo[]>;
   fetchStorePanels(input: GamesFetchRequest): Promise<GamePanelResult[]>;
   fetchFeaturedGames(input: GamesFetchRequest): Promise<GameInfo[]>;
@@ -107,8 +92,6 @@ export interface OpenNowApi {
   resolveLaunchAppId(input: ResolveLaunchIdRequest): Promise<string | null>;
   resolveStoreUrl(input: ResolveStoreUrlRequest): Promise<string | null>;
   markGameOwned(input: MarkGameOwnedRequest): Promise<MarkGameOwnedResult>;
-  getPendingDirectLaunchRequest(): Promise<DirectLaunchRequest | null>;
-  onDirectLaunchRequest(listener: (request: DirectLaunchRequest) => void): () => void;
   createSession(input: SessionCreateRequest): Promise<SessionInfo>;
   pollSession(input: SessionPollRequest): Promise<SessionInfo>;
   reportSessionAd(input: SessionAdReportRequest): Promise<SessionInfo>;
@@ -131,15 +114,7 @@ export interface OpenNowApi {
   updateNativeShortcuts(shortcuts: NativeStreamerShortcutBindings): void;
   requestKeyframe(input: KeyframeRequest): Promise<void>;
   onSignalingEvent(listener: (event: MainToRendererSignalingEvent) => void): () => void;
-  /** Listen for F11 fullscreen toggle from main process */
-  onToggleFullscreen(listener: () => void): () => void;
-  onExitFullscreen(listener: () => void): () => void;
   quitApp(): Promise<void>;
-  getUpdaterState(): Promise<AppUpdaterState>;
-  checkForUpdates(): Promise<AppUpdaterState>;
-  downloadUpdate(): Promise<AppUpdaterState>;
-  installUpdateAndRestart(): Promise<AppUpdaterState>;
-  onUpdaterStateChanged(listener: (state: AppUpdaterState) => void): () => void;
   setFullscreen(v: boolean): Promise<void>;
   toggleFullscreen(): Promise<void>;
   togglePointerLock(): Promise<void>;
@@ -150,7 +125,6 @@ export interface OpenNowApi {
   getSettings(): Promise<Settings>;
   setSetting<K extends keyof Settings>(key: K, value: Settings[K]): Promise<void>;
   resetSettings(): Promise<Settings>;
-  selectNativeStreamerExecutable(): Promise<string | null>;
   getMicrophonePermission(): Promise<MicrophonePermissionResult>;
   /** Export logs in redacted format */
   exportLogs(format?: "text" | "json"): Promise<string>;
@@ -168,12 +142,6 @@ export interface OpenNowApi {
 
   /** Export a screenshot to a user-selected path */
   saveScreenshotAs(input: ScreenshotSaveAsRequest): Promise<ScreenshotSaveAsResult>;
-
-  /** Listen for screenshot hotkey events from the main process (F11) */
-  onTriggerScreenshot(listener: () => void): () => void;
-
-  /** Listen for external Escape events forwarded by the main process */
-  onExternalEscape(listener: () => void): () => void;
 
   /** Open a trusted external URL in the OS default browser */
   openExternalUrl(url: string): Promise<void>;
@@ -196,17 +164,11 @@ export interface OpenNowApi {
   /** Delete a saved recording (and its thumbnail if present) */
   deleteRecording(input: RecordingDeleteRequest): Promise<void>;
 
-  /** Reveal a saved recording in the system file manager */
-  showRecordingInFolder(id: string): Promise<void>;
-
   /** List screenshot and recording media, optionally filtered by game title */
   listMediaByGame(input?: { gameTitle?: string }): Promise<MediaListingResult>;
 
   /** Resolve a thumbnail data URL for a media file path */
   getMediaThumbnail(input: { filePath: string }): Promise<string | null>;
-
-  /** Reveal a media file path in the system file manager */
-  showMediaInFolder(input: { filePath: string }): Promise<void>;
 
   /** Trusted file:// URL for in-app playback of a video under OpenNOW media root, or null */
   getMediaPlaybackUrl(input: { filePath: string }): Promise<string | null>;
@@ -223,19 +185,8 @@ export interface OpenNowApi {
   fetchPrintedWasteQueue(): Promise<PrintedWasteQueueData>;
   /** Fetch PrintedWaste server mapping metadata (includes nuked status) */
   fetchPrintedWasteServerMapping(): Promise<PrintedWasteServerMapping>;
-  getThanksData(): Promise<ThankYouDataResult>;
-  provisionZortosCommunityProxy(): Promise<import("@shared/communityProxy").CommunityProxyProvisionResult>;
-  /** Set Discord rich presence activity */
-  setDiscordActivity(input: import("../discord").DiscordActivityUpdate): Promise<void>;
-  /** Clear Discord rich presence activity */
-  clearDiscordActivity(): Promise<void>;
 
   /** Fetch release highlights payload for a given version (defaults to current) */
   getReleaseHighlights(version?: string): Promise<ReleaseHighlightsPayload>;
 
-  /** Mark the current version's highlights as acknowledged */
-  ackReleaseHighlights(): Promise<void>;
-
-  /** Subscribe to automatic release-highlights show events from main process */
-  onReleaseHighlightsShow(listener: (payload: ReleaseHighlightsPayload) => void): () => void;
 }

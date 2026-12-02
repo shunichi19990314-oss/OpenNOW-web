@@ -25,18 +25,15 @@ import { SettingsNav } from "./settings/SettingsNav";
 import { SettingsAccountSection } from "./settings/sections/SettingsAccountSection";
 import { SettingsAboutSection } from "./settings/sections/SettingsAboutSection";
 import { DiagnosticsSection } from "./DiagnosticsSection";
-import { SettingsUpdatesSection } from "./settings/sections/SettingsUpdatesSection";
 import { SettingsAudioSection } from "./settings/sections/SettingsAudioSection";
 import { SettingsGameSection } from "./settings/sections/SettingsGameSection";
 import { SettingsInputSection } from "./settings/sections/SettingsInputSection";
 import { SettingsAiSection } from "./settings/sections/SettingsAiSection";
 import { SettingsInterfaceSection } from "./settings/sections/SettingsInterfaceSection";
 import { SettingsStreamSection } from "./settings/sections/SettingsStreamSection";
-import { SettingsStoresSection } from "./settings/sections/SettingsStoresSection";
 import { SettingsSubscriptionSection } from "./settings/sections/SettingsSubscriptionSection";
 import { SettingsRecordingSection } from "./settings/sections/SettingsRecordingSection";
 import { SettingsConsoleSection } from "./settings/sections/SettingsConsoleSection";
-import { SettingsThanksSection } from "./settings/sections/SettingsThanksSection";
 
 export type { SettingsSectionId } from "./settings/settingsTypes";
 
@@ -191,7 +188,6 @@ export function SettingsPage({
 
   const showAccountStorage = showAll ? scopeMatchesSearch("account-storage") : activeSection === "account";
   const showAccount = showAccountStorage;
-  const showStores = showAll ? scopeMatchesSearch("stores") : activeSection === "stores";
   const showSubscription = showAll ? scopeMatchesSearch("subscription") : activeSection === "subscription";
   const showConsole = showAll ? scopeMatchesSearch("console") : activeSection === "console";
   const showRecording = showAll ? scopeMatchesSearch("recording") : activeSection === "recording";
@@ -203,12 +199,9 @@ export function SettingsPage({
   const showAudio = showAll ? scopeMatchesSearch("audio") : activeSection === "audio";
   const showInput = showAll ? scopeMatchesSearch("input") : activeSection === "input";
   const showInterface = showAll ? scopeMatchesSearch("interface") : activeSection === "interface";
-  const showUpdates = showAll ? scopeMatchesSearch("updates") : activeSection === "updates";
   const showAi = showAll ? scopeMatchesSearch("ai") : activeSection === "ai";
   const showAbout = showAll ? scopeMatchesSearch("about") : activeSection === "about";
-  const showThanks = showAll ? scopeMatchesSearch("thanks") : activeSection === "thanks";
-  const hasAnySearchMatches = showAccount || showStores || showSubscription || showRecording || showConsole || showStream || showGame || showAudio || showInput || showInterface || showUpdates || showAi || showAbout || showThanks;
-  const shouldRenderSettingsSections = showAll || activeSection !== "thanks";
+  const hasAnySearchMatches = showAccount || showSubscription || showRecording || showConsole || showStream || showGame || showAudio || showInput || showInterface || showAi || showAbout;
 
   /**
    * Rows that own a searchable label of their own. A section-level match only
@@ -276,121 +269,109 @@ export function SettingsPage({
         <div ref={settingsContentRef} className="settings-content">
           {showAll && !hasAnySearchMatches ? (
             <section className="settings-section">
-              <div className="settings-thanks-state settings-thanks-state--muted">
+              <div className="settings-empty-state">
                 <span>{t("settings.noMatches", { query: settingsSearch.trim() })}</span>
               </div>
             </section>
           ) : (
             <>
-              {showThanks && <SettingsThanksSection />}
-              {shouldRenderSettingsSections && (
+              {showAccount && (
+                <SettingsAccountSection
+                  settings={settings}
+                  showAll={showAll}
+                  subscriptionInfo={subscriptionInfo}
+                  subscriptionLoading={subscriptionLoading}
+                  defaultSettings={defaultSettings}
+                  onRestoreSettings={onRestoreSettings}
+                  accountLabel={accountLabel}
+                />
+              )}
+              {showSubscription && (
+                <SettingsSubscriptionSection
+                  showAll={showAll}
+                  subscriptionInfo={subscriptionInfo}
+                  subscriptionLoading={subscriptionLoading}
+                  onRefresh={() => void loadSubscriptionData()}
+                />
+              )}
+              {(showStream || streamOverlayBlocking) && (
+                <SettingsStreamSection
+                  settings={settings}
+                  regions={regions}
+                  showAll={showAll}
+                  showStreamRegion={showStream && showStreamRegion}
+                  showStreamVideo={showStream && showStreamVideo}
+                  showStreamCodecDiagnostics={showStream && showStreamCodecDiagnostics}
+                  handleChange={handleChange}
+                  codecResults={codecResults}
+                  codecTesting={codecTesting}
+                  onRunCodecTest={onRunCodecTest}
+                  entitledResolutions={entitledResolutions}
+                  subscriptionInfoLoaded={subscriptionInfo !== null}
+                  subscriptionLoading={subscriptionLoading}
+                  onBlockingOverlayChange={setStreamOverlayBlocking}
+                />
+              )}
+              {showGame && (
+                <SettingsGameSection
+                  settings={settings}
+                  showAll={showAll}
+                  handleChange={handleChange}
+                  highlightedSettingKeys={highlightedSettingRows}
+                />
+              )}
+              {showConsole && (
+                <SettingsConsoleSection
+                  settings={settings}
+                  showAll={showAll}
+                  handleChange={handleChange}
+                  consoleModeActive={settings.controllerMode}
+                />
+              )}
+              {showRecording && (
+                <SettingsRecordingSection
+                  settings={settings}
+                  showAll={showAll}
+                  handleChange={handleChange}
+                  onOpenCaptures={onOpenCaptures}
+                />
+              )}
+              {showAudio && (
+                <SettingsAudioSection
+                  settings={settings}
+                  showAll={showAll}
+                  handleChange={handleChange}
+                />
+              )}
+              {showInput && (
+                <SettingsInputSection
+                  settings={settings}
+                  showAll={showAll}
+                  handleChange={handleChange}
+                />
+              )}
+              {showInterface && (
+                <SettingsInterfaceSection
+                  settings={settings}
+                  showAll={showAll}
+                  handleChange={handleChange}
+                  onSaved={markSaved}
+                />
+              )}
+              {showAi && <SettingsAiSection showAll={showAll} />}
+              {showAbout && (
                 <>
-                  {showAccount && (
-                    <SettingsAccountSection
-                      settings={settings}
-                      showAll={showAll}
-                      subscriptionInfo={subscriptionInfo}
-                      subscriptionLoading={subscriptionLoading}
-                      defaultSettings={defaultSettings}
-                      onRestoreSettings={onRestoreSettings}
-                      accountLabel={accountLabel}
-                    />
-                  )}
-                  {showStores && (
-                    <SettingsStoresSection settings={settings} showAll={showAll} />
-                  )}
-                  {showSubscription && (
-                    <SettingsSubscriptionSection
-                      showAll={showAll}
-                      subscriptionInfo={subscriptionInfo}
-                      subscriptionLoading={subscriptionLoading}
-                      onRefresh={() => void loadSubscriptionData()}
-                    />
-                  )}
-                  {(showStream || streamOverlayBlocking) && (
-                    <SettingsStreamSection
-                      settings={settings}
-                      regions={regions}
-                      showAll={showAll}
-                      showStreamRegion={showStream && showStreamRegion}
-                      showStreamVideo={showStream && showStreamVideo}
-                      showStreamCodecDiagnostics={showStream && showStreamCodecDiagnostics}
-                      handleChange={handleChange}
-                      codecResults={codecResults}
-                      codecTesting={codecTesting}
-                      onRunCodecTest={onRunCodecTest}
-                      entitledResolutions={entitledResolutions}
-                      subscriptionInfoLoaded={subscriptionInfo !== null}
-                      subscriptionLoading={subscriptionLoading}
-                      onBlockingOverlayChange={setStreamOverlayBlocking}
-                    />
-                  )}
-                  {showGame && (
-                    <SettingsGameSection
-                      settings={settings}
-                      showAll={showAll}
-                      handleChange={handleChange}
-                      highlightedSettingKeys={highlightedSettingRows}
-                    />
-                  )}
-                  {showConsole && (
-                    <SettingsConsoleSection
-                      settings={settings}
-                      showAll={showAll}
-                      handleChange={handleChange}
-                      consoleModeActive={settings.controllerMode}
-                    />
-                  )}
-                  {showRecording && (
-                    <SettingsRecordingSection
-                      settings={settings}
-                      showAll={showAll}
-                      handleChange={handleChange}
-                      onOpenCaptures={onOpenCaptures}
-                    />
-                  )}
-                  {showAudio && (
-                    <SettingsAudioSection
-                      settings={settings}
-                      showAll={showAll}
-                      handleChange={handleChange}
-                    />
-                  )}
-                  {showInput && (
-                    <SettingsInputSection
-                      settings={settings}
-                      showAll={showAll}
-                      handleChange={handleChange}
-                    />
-                  )}
-                  {showInterface && (
-                    <SettingsInterfaceSection
-                      settings={settings}
-                      showAll={showAll}
-                      handleChange={handleChange}
-                      onSaved={markSaved}
-                    />
-                  )}
-                  {showUpdates && (
-                    <SettingsUpdatesSection showAll={showAll} onOpenWhatsNew={onOpenWhatsNew} />
-                  )}
-                  {showAi && <SettingsAiSection showAll={showAll} />}
-                  {showAbout && (
-                    <>
-                      <SettingsAboutSection
-                        showAll={showAll}
-                        onOpenWhatsNew={onOpenWhatsNew}
-                        onResetSettings={onResetSettings}
-                        resetDisabled={streamOverlayBlocking}
-                        onOpenUpdates={() => setActiveSection("updates")}
-                      />
-                      <DiagnosticsSection
-                        showAll={showAll}
-                        settings={settings}
-                        streamDiagnostics={streamDiagnostics}
-                      />
-                    </>
-                  )}
+                  <SettingsAboutSection
+                    showAll={showAll}
+                    onOpenWhatsNew={onOpenWhatsNew}
+                    onResetSettings={onResetSettings}
+                    resetDisabled={streamOverlayBlocking}
+                  />
+                  <DiagnosticsSection
+                    showAll={showAll}
+                    settings={settings}
+                    streamDiagnostics={streamDiagnostics}
+                  />
                 </>
               )}
             </>

@@ -23,14 +23,6 @@ export interface GamesFetchRequest {
   userId?: string;
 }
 
-export interface DirectLaunchRequest {
-  id: string;
-  source: "cli";
-  appId?: string;
-  title?: string;
-  receivedAt: number;
-}
-
 export interface CatalogBrowseRequest extends GamesFetchRequest {
   searchQuery?: string;
   sortId?: string;
@@ -100,43 +92,6 @@ export interface PersistentStorageLocationsResult {
   locations: PersistentStorageLocation[];
   currentRegionCode?: string;
   currentRegionName?: string;
-}
-
-export type GameAccountConnectionStatus = "not_connected" | "connected" | "expired" | "sync_error";
-
-export interface GameAccountConnection {
-  provider: string;
-  label: string;
-  sortOrder: number;
-  iconUrl?: string;
-  supportsLinking: boolean;
-  supportsSync: boolean;
-  isRequired: boolean;
-  isConnected: boolean;
-  status: GameAccountConnectionStatus;
-  displayName?: string;
-  userIdentifier?: string;
-  expiresIn?: string;
-  expiresAt?: number;
-  syncState?: string;
-  syncDate?: string;
-  syncedGames: number;
-}
-
-export interface GameAccountConnectionsResult {
-  accounts: GameAccountConnection[];
-  fetchedAt: number;
-}
-
-export interface GameAccountOperationRequest {
-  provider: string;
-  proxyUrl?: string;
-}
-
-export interface GameAccountOperationResult extends GameAccountConnectionsResult {
-  ok: true;
-  account?: GameAccountConnection;
-  message?: string;
 }
 
 export interface GameVariant {

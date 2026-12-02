@@ -1,6 +1,6 @@
 import {
-  Search, X, Users, Wifi, Globe, Mic, Keyboard, Monitor, Info, Heart, Sparkles, Rocket,
-  Store, Crown, Film, Tv,
+  Search, X, Users, Wifi, Globe, Mic, Keyboard, Monitor, Info, Sparkles,
+  Crown, Film, Tv,
 } from "lucide-react";
 import { useMemo, type JSX } from "react";
 import { useTranslation } from "../../i18n";
@@ -28,7 +28,6 @@ export function SettingsNav({
       label: t("settings.nav.groupAccount"),
       items: [
         { id: "account", label: t("settings.sections.account"), icon: <Users size={15} /> },
-        { id: "stores", label: t("settings.sections.stores"), icon: <Store size={15} /> },
         { id: "subscription", label: t("settings.sections.subscription"), icon: <Crown size={15} /> },
       ],
     },
@@ -52,10 +51,8 @@ export function SettingsNav({
       items: [
         { id: "interface", label: t("settings.sections.interface"), icon: <Monitor size={15} /> },
         { id: "console", label: t("settings.sections.console"), icon: <Tv size={15} /> },
-        { id: "updates", label: t("settings.sections.updates"), icon: <Rocket size={15} /> },
         { id: "ai", label: t("settings.sections.ai"), icon: <Sparkles size={15} /> },
         { id: "about", label: t("settings.sections.about"), icon: <Info size={15} /> },
-        { id: "thanks", label: t("settings.sections.thanks"), icon: <Heart size={15} /> },
       ],
     },
   ], [locale, t]);

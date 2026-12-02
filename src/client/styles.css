@@ -228,7 +228,6 @@ body,
   );
 }
 
-
 /* ======================================================
    NAVBAR
    ====================================================== */
@@ -1425,7 +1424,6 @@ body,
   color: rgba(255, 255, 255, 0.66);
 }
 
-
 /* ======================================================
    MAIN CONTENT — offset for fixed navbar
    ====================================================== */
@@ -1968,7 +1966,6 @@ body,
   color: var(--ink-muted);
   margin: 0;
 }
-
 
 /* ======================================================
    HOME PAGE
@@ -3964,7 +3961,6 @@ body,
   padding-bottom: 16px;
 }
 
-
 /* ======================================================
    GAME CARD
    ====================================================== */
@@ -4395,7 +4391,6 @@ button.game-card-store-chip.owned.active:hover {
   flex-shrink: 0;
 }
 
-
 /* ======================================================
    ANIMATED MODAL — shared Motion overlay shell
    ====================================================== */
@@ -4532,66 +4527,6 @@ button.game-card-store-chip.owned.active:hover {
   min-height: 36px;
 }
 
-.settings-thanks-layout {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.settings-thanks-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.settings-thanks-grid > .settings-section {
-  display: flex;
-  flex-direction: column;
-}
-
-.settings-thanks-hero {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.08), rgba(var(--accent-rgb), 0.03));
-}
-
-.settings-thanks-hero-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  line-height: 0;
-  border-radius: 10px;
-  background: rgba(var(--accent-rgb), 0.12);
-  color: var(--accent);
-  flex-shrink: 0;
-}
-
-.settings-thanks-hero-icon svg {
-  display: block;
-  transform: translateY(1px);
-}
-
-.settings-thanks-hero-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.settings-thanks-hero-copy h2 {
-  font-size: 1.02rem;
-  font-weight: 700;
-  color: var(--ink);
-}
-
-.settings-thanks-hero-copy p {
-  font-size: 0.88rem;
-  color: var(--ink-soft);
-  line-height: 1.55;
-}
-
 .settings-section-header--thanks {
   align-items: flex-start;
 }
@@ -4608,153 +4543,18 @@ button.game-card-store-chip.owned.active:hover {
   line-height: 1.45;
 }
 
-.settings-people-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 10px;
-  padding: 0 16px 16px;
-}
-
-.settings-person-card {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 72px;
-  padding: 12px;
-  border-radius: 10px;
-  border: 1px solid var(--panel-border);
-  background: color-mix(in srgb, var(--ink) 2%, transparent);
-}
-
-.settings-person-card--link {
-  color: inherit;
-  text-decoration: none;
-  transition: border-color var(--t-fast), background var(--t-fast), transform var(--t-fast);
-}
-
-.settings-person-card--link:hover {
-  border-color: rgba(var(--accent-rgb), 0.24);
-  background: rgba(var(--accent-rgb), 0.06);
-  transform: translateY(-1px);
-}
-
-.settings-person-avatar {
-  width: 44px;
-  height: 44px;
-  border-radius: 999px;
-  object-fit: cover;
-  flex-shrink: 0;
-  background: color-mix(in srgb, var(--ink) 5%, transparent);
-}
-
-.settings-person-avatar--fallback {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--accent);
-  overflow: hidden;
-}
-
-.settings-person-avatar--fallback.is-placeholder {
-  border: 1px solid rgba(var(--accent-rgb), 0.18);
-  background: rgba(var(--accent-rgb), 0.08);
-}
-
-.settings-person-body {
+/* Search result with no section left to show. */
+.settings-empty-state {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  min-width: 0;
-  flex: 1;
-}
-
-.settings-person-title-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.settings-person-name {
-  font-size: 0.9rem;
-  font-weight: 700;
-  color: var(--ink);
-  overflow-wrap: anywhere;
-}
-
-.settings-person-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: rgba(96, 165, 250, 0.12);
-  color: var(--info-ink);
-  font-size: 0.67rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-.settings-person-badge--supporter {
-  background: rgba(var(--accent-rgb), 0.12);
-  color: var(--accent);
-}
-
-.settings-person-meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.78rem;
-  color: var(--ink-muted);
-}
-
-.settings-thanks-state,
-.settings-thanks-status {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  color: var(--ink-soft);
-  font-size: 0.84rem;
-}
-
-.settings-thanks-state {
   min-height: 84px;
   align-items: center;
   justify-content: center;
   padding: 0 16px 16px;
   text-align: center;
-}
-
-.settings-thanks-state--muted {
   color: var(--ink-muted);
-}
-
-.settings-thanks-status {
-  padding: 14px 16px;
-  border-radius: 10px;
-  border: 1px solid var(--panel-border);
-  background: color-mix(in srgb, var(--ink) 2%, transparent);
-}
-
-.settings-thanks-status--error {
-  border-color: var(--error-border);
-  background: var(--error-bg);
-  color: #fecaca;
-}
-
-.settings-thanks-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 4px;
-}
-
-.settings-thanks-retry-btn {
-  color: var(--ink);
-}
-
-.settings-thanks-retry-btn:hover {
-  color: var(--accent);
+  font-size: 0.84rem;
 }
 
 /* Sections */
@@ -5928,26 +5728,6 @@ button.game-card-store-chip.owned.active:hover {
   font-family: inherit;
 }
 
-.settings-community-proxy-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 4px;
-}
-
-.settings-community-proxy-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.settings-community-proxy-error {
-  margin: 0;
-  color: #ff8a8a;
-  font-size: 0.92rem;
-  line-height: 1.45;
-}
-
 @media (max-width: 560px) {
   .native-streamer-warning-actions {
     flex-direction: column-reverse;
@@ -6913,31 +6693,6 @@ button.game-card-store-chip.owned.active:hover {
   gap: 10px;
 }
 
-.settings-save-btn--compact {
-  padding: 10px 18px;
-  font-size: 0.9rem;
-}
-
-.settings-hint--updater-message {
-  color: var(--ink);
-}
-
-.settings-updater-progress {
-  width: 100%;
-  height: 10px;
-  border-radius: 999px;
-  overflow: hidden;
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
-  border: 1px solid var(--panel-border);
-}
-
-.settings-updater-progress-bar {
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.75), rgba(59, 130, 246, 0.85));
-  transition: width var(--t-normal);
-}
-
 @media (max-width: 820px) {
   .settings-updater-actions {
     width: 100%;
@@ -7192,7 +6947,6 @@ button.game-card-store-chip.owned.active:hover {
   font-family: "SF Mono", "Fira Code", "Cascadia Code", monospace;
   word-break: break-all;
 }
-
 
 /* ======================================================
    STREAM VIEW (.sv-)
@@ -8832,7 +8586,6 @@ button.game-card-store-chip.owned.active:hover {
   }
 }
 
-
 /* ======================================================
    STREAM LOADING (.sload-)
    ====================================================== */
@@ -9534,7 +9287,6 @@ button.game-card-store-chip.owned.active:hover {
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 24%, var(--bg-c));
 }
-
 
 /* ======================================================
    STATS OVERLAY COMPONENT (.sovl-)
@@ -10764,7 +10516,6 @@ button.game-card-store-chip.owned.active:hover {
   color: #ffd4d4;
 }
 
-
 /* ======================================================
    REDUCED MOTION
    ====================================================== */
@@ -10786,22 +10537,6 @@ button.game-card-store-chip.owned.active:hover {
 
   .animated-modal-scrim {
     background-color: rgba(6, 7, 9, 0.72);
-  }
-}
-
-@media (max-width: 900px) {
-  .settings-thanks-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 768px) {
-  .settings-thanks-hero {
-    flex-direction: column;
-  }
-
-  .settings-person-card {
-    align-items: flex-start;
   }
 }
 
@@ -11304,7 +11039,6 @@ button.game-card-store-chip.owned.active:hover {
   background: rgba(99, 242, 150, 0.12);
   color: #63f296;
 }
-
 
 .sload-status-text {
   width: 100%;

@@ -391,7 +391,6 @@
       "input": "입력",
       "interface": "인터페이스",
       "about": "소개",
-      "thanks": "감사합니다",
       "ai": "AI"
     },
     "region": {
@@ -520,8 +519,6 @@
       "controllerModeHint": "Use a large-screen console-style shell with controller button hints and a horizontal library layout.",
       "escapeExitsFullscreen": "탈출 전체 화면 종료",
       "escapeExitsFullscreenHint": "활성화되면 Esc 키를 누르면 전체 화면이 종료됩니다. 비활성화되면(기본값) 마우스가 포인터로 잠겨 있는 동안 Escape가 게임으로 전달됩니다.",
-      "discordRichPresence": "불일치의 풍부한 존재",
-      "discordRichPresenceHint": "경과 시간을 포함하여 스트리밍 중인 게임을 Discord 활동으로 표시합니다.",
       "posterSize": "포스터 크기",
       "posterSizeHint": "Adjusts game posters in real time across the library.",
       "showSessionTimeRemainingInStatsOverlay": "Session Time in Stats Overlay",
@@ -603,21 +600,6 @@
       "lowestLatency": "최저 지연 시간",
       "smoothGsync": "부드러운 G-Sync",
       "framePacingHint": "최저 대기 시간은 G-Sync 속도를 피하고 마우스 느낌에 가장 적합합니다. Smooth G-Sync는 테어링을 줄일 수 있지만 렌더링을 모니터 새로 고침 빈도로 제한할 수 있습니다."
-    },
-    "thanks": {
-      "title": "OpenNOW의 성장을 도와주셔서 감사합니다",
-      "subtitle": "OpenNOW는 클라이언트를 구축하는 기여자와 뒤에서 프로젝트를 지원하는 지지자들에 의해 형성됩니다.",
-      "contributor": "기여자",
-      "supporter": "서포터",
-      "communityDataUnavailable": "커뮤니티 데이터를 사용할 수 없습니다",
-      "contributorsTitle": "기여자",
-      "contributorsSubtitle": "코드, 수정 사항 및 기능에서 OpenNOW를 개선하는 사람들.",
-      "supportersTitle": "서포터즈",
-      "supportersSubtitle": "작업을 지원하는 공개 GitHub 후원자와 가능한 경우 개인 후원자.",
-      "loadingContributors": "GitHub에서 기여자를 로드하는 중...",
-      "loadingSupporters": "GitHub 후원자에서 후원자를 로드하는 중...",
-      "noContributors": "지금은 참여자를 표시할 수 없습니다.",
-      "noSupporters": "지금은 지지자를 표시할 수 없습니다."
     },
     "ai": {
       "title": "AI player",

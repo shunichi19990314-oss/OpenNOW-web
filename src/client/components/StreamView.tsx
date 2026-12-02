@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, m } from "motion/react";
 import type { JSX, ReactNode } from "react";
-import { Maximize, Minimize, LogOut, Clock3, AlertTriangle, Mic, Camera, ChevronLeft, ChevronRight, Save, Trash2, X, Circle, Square, Video, FolderOpen, Gamepad2, Gauge, Images, Keyboard, MousePointer2, SlidersHorizontal } from "lucide-react";
+import { Maximize, Minimize, LogOut, Clock3, AlertTriangle, Mic, Camera, ChevronLeft, ChevronRight, Save, Trash2, X, Circle, Square, Video, Gamepad2, Gauge, Images, Keyboard, MousePointer2, SlidersHorizontal } from "lucide-react";
 import SideBar from "./SideBar";
 import { SessionStartedSplash } from "./SessionStartedSplash";
 import { StreamStatsHud } from "./StreamStatsHud";
@@ -2038,16 +2038,6 @@ export function StreamView({
                               </span>
                             </div>
                             <div className="sidebar-rec-card-actions">
-                              <button
-                                type="button"
-                                className="sidebar-rec-card-action"
-                                aria-label={t("sidebar.showInFolder")}
-                                title={t("sidebar.showInFolder")}
-                                onClick={() => { void window.openNow.showRecordingInFolder(rec.id); }}
-                                disabled={typeof window.openNow?.showRecordingInFolder !== "function"}
-                              >
-                                <FolderOpen size={11} />
-                              </button>
                               <button
                                 type="button"
                                 className="sidebar-rec-card-action sidebar-rec-card-action--danger"

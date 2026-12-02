@@ -366,21 +366,6 @@ export function SettingsInterfaceSection({ settings, showAll, handleChange, onSa
                 <span className="settings-toggle-track" />
               </label>
             </div>
-
-            <div className="settings-row">
-              <label className="settings-label">
-                {t("settings.interface.discordRichPresence")}
-                <span className="settings-hint">{t("settings.interface.discordRichPresenceHint")}</span>
-              </label>
-              <label className="settings-toggle">
-                <input
-                  type="checkbox"
-                  checked={settings.discordRichPresence}
-                  onChange={(e) => handleChange("discordRichPresence", e.target.checked)}
-                />
-                <span className="settings-toggle-track" />
-              </label>
-            </div>
           </div>
 
           <div className="settings-row settings-row--column">

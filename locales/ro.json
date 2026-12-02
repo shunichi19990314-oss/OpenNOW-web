@@ -391,7 +391,6 @@
       "input": "Intrare",
       "interface": "Interfață",
       "about": "Despre",
-      "thanks": "Mulțumiri",
       "ai": "AI"
     },
     "region": {
@@ -520,8 +519,6 @@
       "controllerModeHint": "Use a large-screen console-style shell with controller button hints and a horizontal library layout.",
       "escapeExitsFullscreen": "Escape Iese pe ecran complet",
       "escapeExitsFullscreenHint": "Când este activat, apăsând Escape va ieși din ecranul complet. Când este dezactivat (implicit), Escape este redirecționat către joc în timp ce mouse-ul este blocat cu cursorul.",
-      "discordRichPresence": "Prezență bogată în Discord",
-      "discordRichPresenceHint": "Afișați jocul pe care îl transmiteți ca activitate Discord, inclusiv timpul scurs.",
       "posterSize": "Dimensiune poster",
       "posterSizeHint": "Adjusts game posters in real time across the library.",
       "showSessionTimeRemainingInStatsOverlay": "Session Time in Stats Overlay",
@@ -603,21 +600,6 @@
       "lowestLatency": "Cea mai mică latență",
       "smoothGsync": "Sincronizare G-Smooth",
       "framePacingHint": "Cea mai scăzută latență evită ritmul G-Sync și este cea mai bună pentru simțirea mouse-ului. Smooth G-Sync poate reduce ruperea, dar poate limita redarea la rata de reîmprospătare a monitorului."
-    },
-    "thanks": {
-      "title": "Vă mulțumim că ați ajutat OpenNOW să crească",
-      "subtitle": "OpenNOW este modelat de colaboratorii care construiesc clientul și susținătorii care susțin proiectul în culise.",
-      "contributor": "Colaborator",
-      "supporter": "Susţinător",
-      "communityDataUnavailable": "Datele comunității nu sunt disponibile",
-      "contributorsTitle": "Colaboratori",
-      "contributorsSubtitle": "Oameni care îmbunătățesc OpenNOW în cod, remedieri și funcții.",
-      "supportersTitle": "Suporteri",
-      "supportersSubtitle": "Sponsori GitHub publici care susțin lucrarea, plus susținători privați, atunci când sunt disponibili.",
-      "loadingContributors": "Se încarcă colaboratorii din GitHub...",
-      "loadingSupporters": "Se încarcă suporterii de la sponsorii GitHub...",
-      "noContributors": "Niciun colaborator nu a putut fi afișat în acest moment.",
-      "noSupporters": "Niciun suporter nu a putut fi arătat în acest moment."
     },
     "ai": {
       "title": "AI player",

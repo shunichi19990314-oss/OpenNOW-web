@@ -391,7 +391,6 @@
       "input": "Invoer",
       "interface": "Interface",
       "about": "Over",
-      "thanks": "Bedankt",
       "ai": "AI"
     },
     "region": {
@@ -520,8 +519,6 @@
       "controllerModeHint": "Use a large-screen console-style shell with controller button hints and a horizontal library layout.",
       "escapeExitsFullscreen": "Ontsnappen Sluit volledig scherm af",
       "escapeExitsFullscreenHint": "Indien ingeschakeld, wordt door op Escape te drukken het volledige scherm afgesloten. Indien uitgeschakeld (standaard), wordt Escape doorgestuurd naar het spel terwijl de muisaanwijzer vergrendeld is.",
-      "discordRichPresence": "Onenigheid Rijke aanwezigheid",
-      "discordRichPresenceHint": "Toon de game die je streamt als je Discord-activiteit, inclusief de verstreken tijd.",
       "posterSize": "Posterformaat",
       "posterSizeHint": "Adjusts game posters in real time across the library.",
       "showSessionTimeRemainingInStatsOverlay": "Session Time in Stats Overlay",
@@ -603,21 +600,6 @@
       "lowestLatency": "Laagste latentie",
       "smoothGsync": "Soepele G-Sync",
       "framePacingHint": "De laagste latentie vermijdt G-Sync-stimulatie en is het beste voor het muisgevoel. Soepele G-Sync kan tearing verminderen, maar kan de weergave beperken tot de vernieuwingsfrequentie van de monitor."
-    },
-    "thanks": {
-      "title": "Bedankt voor het helpen groeien van OpenNOW",
-      "subtitle": "OpenNOW wordt gevormd door medewerkers die de klant opbouwen en supporters die het project achter de schermen steunen.",
-      "contributor": "Bijdrager",
-      "supporter": "Ondersteuner",
-      "communityDataUnavailable": "Communitygegevens niet beschikbaar",
-      "contributorsTitle": "Bijdragers",
-      "contributorsSubtitle": "Mensen die OpenNOW verbeteren in code, fixes en functies.",
-      "supportersTitle": "Supporters",
-      "supportersSubtitle": "Publieke GitHub-sponsors die het werk ondersteunen, plus particuliere supporters indien beschikbaar.",
-      "loadingContributors": "Bijdragers laden vanuit GitHub...",
-      "loadingSupporters": "Supporters van GitHub-sponsors laden...",
-      "noContributors": "Er kunnen momenteel geen bijdragers worden weergegeven.",
-      "noSupporters": "Er konden momenteel geen supporters worden getoond."
     },
     "ai": {
       "title": "AI player",

@@ -318,18 +318,6 @@ function restoreCaptures(): Promise<void> {
   return capturesRestored;
 }
 void restoreCaptures();
-const updaterState = {
-  status: "disabled" as const,
-  currentVersion: "0.5.1-web",
-  currentDisplayVersion: "0.5.1 Web",
-  updateSource: "github-releases" as const,
-  canCheck: false,
-  canDownload: false,
-  canInstall: false,
-  isPackaged: true,
-  message: "Web 版アプリはホスト側で更新されます。",
-};
-
 const REGION_PING_CONCURRENCY = 6;
 const REGION_PING_TIMEOUT_MS = 6_000;
 
@@ -441,12 +429,6 @@ const bridge: OpenNowApi = {
   },
   removeAccount: () => api("/api/logout", { method: "POST" }),
   fetchSubscription: () => api("/api/subscription"),
-  fetchPersistentStorageLocations: async () => ({ locations: [] }),
-  resetPersistentStorage: async (input = {}) => ({ ok: true, storageRegion: input.storageRegion ?? null }),
-  fetchGameAccountConnections: async () => ({ accounts: [], fetchedAt: Date.now() }),
-  linkGameAccount: async () => { throw new Error("アカウントの連携は GeForce NOW の Web サイトで行ってください。"); },
-  unlinkGameAccount: async () => { throw new Error("アカウントの連携解除は GeForce NOW の Web サイトで行ってください。"); },
-  resyncGameAccount: async () => { throw new Error("アカウントの同期は GeForce NOW の Web サイトで行ってください。"); },
   fetchMainGames: async () => (await api<{ games: GameInfo[] }>("/api/catalog")).games,
   fetchStorePanels: async () => {
     const games = (await api<{ games: GameInfo[] }>("/api/catalog")).games;
@@ -461,8 +443,6 @@ const bridge: OpenNowApi = {
   resolveLaunchAppId: async (input) => (await api<{ appId: string | null }>("/api/resolve-launch-id", { method: "POST", body: JSON.stringify(input) })).appId,
   resolveStoreUrl: async (input) => (await api<{ url: string | null }>("/api/resolve-store-url", { method: "POST", body: JSON.stringify(input) })).url,
   markGameOwned: (input) => api("/api/mark-owned", { method: "POST", body: JSON.stringify(input) }),
-  getPendingDirectLaunchRequest: async () => null,
-  onDirectLaunchRequest: () => () => {},
   createSession: (input) => api("/api/stream/create", { method: "POST", body: JSON.stringify({ ...input, token: undefined, settings: { ...input.settings, clientMode: "web", transportMode: "webrtc" } }) }),
   pollSession: (input) => api("/api/stream/poll", { method: "POST", body: JSON.stringify({ ...input, token: undefined }) }),
   reportSessionAd: (input) => api("/api/stream/report-ad", { method: "POST", body: JSON.stringify({ ...input, token: undefined }) }),
@@ -482,14 +462,7 @@ const bridge: OpenNowApi = {
   updateNativeShortcuts: () => {},
   requestKeyframe: (payload: KeyframeRequest) => sendSignal("keyframe", payload),
   onSignalingEvent: (listener) => { signalingListeners.add(listener); return () => signalingListeners.delete(listener); },
-  onToggleFullscreen: () => () => {},
-  onExitFullscreen: () => () => {},
   quitApp: async () => { location.assign("/"); },
-  getUpdaterState: async () => updaterState,
-  checkForUpdates: async () => updaterState,
-  downloadUpdate: async () => updaterState,
-  installUpdateAndRestart: async () => updaterState,
-  onUpdaterStateChanged: () => () => {},
   setFullscreen: async (value) => { if (value && !document.fullscreenElement) await document.documentElement.requestFullscreen(); else if (!value && document.fullscreenElement) await document.exitFullscreen(); },
   toggleFullscreen: async () => { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); },
   togglePointerLock: async () => { if (document.pointerLockElement) document.exitPointerLock(); else await document.documentElement.requestPointerLock(); },
@@ -509,7 +482,6 @@ const bridge: OpenNowApi = {
     writeSettings(settings);
     return settings;
   },
-  selectNativeStreamerExecutable: async () => null,
   getMicrophonePermission: async () => ({ platform: "linux", isMacOs: false, status: "not-applicable", granted: false, canRequest: true, shouldUseBrowserApi: true }),
   exportLogs: async () => "OpenNOW Web のログはブラウザの開発者コンソールで確認できます。",
   pingRegions: pingRegionsInBrowser,
@@ -527,8 +499,6 @@ const bridge: OpenNowApi = {
     await deleteCapture(SCREENSHOT_STORE, input.id);
   },
   saveScreenshotAs: async (input) => { const item = screenshots.find((entry) => entry.id === input.id); if (!item) return { saved: false }; const anchor = document.createElement("a"); anchor.href = item.dataUrl; anchor.download = item.fileName; anchor.click(); return { saved: true, filePath: item.fileName }; },
-  onTriggerScreenshot: () => () => {},
-  onExternalEscape: () => () => {},
   openExternalUrl: async (url) => { const parsed = new URL(url); if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("サポートされていない外部 URL です。"); window.open(parsed.toString(), "_blank", "noopener,noreferrer"); },
   beginRecording: async (input) => { const recordingId = crypto.randomUUID(); recordingChunks.set(recordingId, { mimeType: input.mimeType, chunks: [] }); return { recordingId }; },
   sendRecordingChunk: async (input) => { recordingChunks.get(input.recordingId)?.chunks.push(input.chunk); },
@@ -571,10 +541,8 @@ const bridge: OpenNowApi = {
     recordingBlobUrls.delete(input.id);
     await deleteCapture(RECORDING_STORE, input.id);
   },
-  showRecordingInFolder: async () => {},
   listMediaByGame: async (input = {}) => { await restoreCaptures(); return ({ screenshots: screenshots.filter((item) => !input.gameTitle || item.fileName.includes(input.gameTitle)), videos: recordings.filter((item) => !input.gameTitle || item.gameTitle === input.gameTitle) }); },
   getMediaThumbnail: async (input) => screenshots.find((item) => item.filePath === input.filePath)?.dataUrl ?? recordings.find((item) => item.filePath === input.filePath)?.thumbnailDataUrl ?? null,
-  showMediaInFolder: async () => {},
   getMediaPlaybackUrl: async (input) => recordings.find((item) => item.filePath === input.filePath)?.filePath ?? null,
   deleteMediaFile: async (input) => {
     const index = recordings.findIndex((item) => item.filePath === input.filePath);
@@ -589,13 +557,7 @@ const bridge: OpenNowApi = {
   deleteCache: async () => { localStorage.removeItem("opennow.catalog.snapshot.v1"); },
   fetchPrintedWasteQueue: async () => ({}),
   fetchPrintedWasteServerMapping: async () => ({}),
-  getThanksData: async () => ({ contributors: [], supporters: [], contributorsError: "この Web 版ではコミュニティ情報を取得できません。" }),
-  provisionZortosCommunityProxy: async () => { throw new Error("コミュニティプロキシの有効化は、ホスト版 Web アプリでは利用できません。"); },
-  setDiscordActivity: async () => {},
-  clearDiscordActivity: async () => {},
   getReleaseHighlights: async (version = "0.5.1-web") => ({ version, title: `OpenNOW ${version}`, bodyMarkdown: "OpenNOW がブラウザで使えるようになりました。", source: "fallback" }),
-  ackReleaseHighlights: async () => {},
-  onReleaseHighlightsShow: () => () => {},
 };
 
 export function installBrowserBridge(): void {

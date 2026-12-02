@@ -391,7 +391,6 @@
       "input": "Eingabe",
       "interface": "Schnittstelle",
       "about": "Über",
-      "thanks": "Danke",
       "ai": "AI"
     },
     "region": {
@@ -520,8 +519,6 @@
       "controllerModeHint": "Use a large-screen console-style shell with controller button hints and a horizontal library layout.",
       "escapeExitsFullscreen": "Escape beendet den Vollbildmodus",
       "escapeExitsFullscreenHint": "Wenn diese Option aktiviert ist, wird durch Drücken der Escape-Taste der Vollbildmodus beendet. Wenn deaktiviert (Standard), wird Escape an das Spiel weitergeleitet, während der Mauszeiger gesperrt ist.",
-      "discordRichPresence": "Discord-reiche Präsenz",
-      "discordRichPresenceHint": "Zeigen Sie das Spiel, das Sie streamen, als Ihre Discord-Aktivität an, einschließlich der verstrichenen Zeit.",
       "posterSize": "Postergröße",
       "posterSizeHint": "Adjusts game posters in real time across the library.",
       "showSessionTimeRemainingInStatsOverlay": "Session Time in Stats Overlay",
@@ -603,21 +600,6 @@
       "lowestLatency": "Niedrigste Latenz",
       "smoothGsync": "Reibungsloses G-Sync",
       "framePacingHint": "Die niedrigste Latenz vermeidet G-Sync-Stimulation und ist am besten für das Mausgefühl geeignet. Smooth G-Sync kann Tearing reduzieren, kann jedoch das Rendern auf die Bildwiederholfrequenz des Monitors beschränken."
-    },
-    "thanks": {
-      "title": "Vielen Dank, dass Sie OpenNOW beim Wachstum geholfen haben",
-      "subtitle": "OpenNOW wird von Mitwirkenden geprägt, die den Kunden aufbauen, und Unterstützern, die das Projekt hinter den Kulissen unterstützen.",
-      "contributor": "Mitwirkender",
-      "supporter": "Unterstützer",
-      "communityDataUnavailable": "Community-Daten nicht verfügbar",
-      "contributorsTitle": "Mitwirkende",
-      "contributorsSubtitle": "Leute, die OpenNOW in Code, Korrekturen und Funktionen verbessern.",
-      "supportersTitle": "Unterstützer",
-      "supportersSubtitle": "Öffentliche GitHub-Sponsoren, die die Arbeit unterstützen, sowie private Unterstützer, sofern verfügbar.",
-      "loadingContributors": "Mitwirkende von GitHub werden geladen...",
-      "loadingSupporters": "Unterstützer von GitHub-Sponsoren werden geladen...",
-      "noContributors": "Derzeit konnten keine Mitwirkenden angezeigt werden.",
-      "noSupporters": "Derzeit konnten keine Unterstützer angezeigt werden."
     },
     "ai": {
       "title": "AI player",
