@@ -197,12 +197,11 @@ describe("tablet: focus zoom", () => {
 });
 
 describe("tablet: touch targets", () => {
-  it("reveals the poster quick actions without a hover", () => {
-    // Same rule as the play button: a finger cannot hover, so the actions have
-    // to be visible whenever the mode is not `desktop`.
+  it("reveals the poster quick actions without a hover on a tablet", () => {
+    // A finger cannot hover, so tablet mode pins the buttons. Tablet PC has a
+    // mouse and keeps the hover reveal, so it must not be in this rule.
     const selectors = modeSelectors();
     expect(selectors).toContain("[data-interaction-mode=\"tablet\"] .game-card-quick-actions");
-    expect(selectors).toContain("[data-interaction-mode=\"hybrid\"] .game-card-quick-actions");
     expect(selectors).not.toContain("[data-interaction-mode=\"desktop\"] .game-card-quick-actions");
   });
 
@@ -223,11 +222,23 @@ describe("tablet: touch targets", () => {
     expect(map.get("opacity")).toBe("1");
   });
 
-  it("keeps the launch button off the poster in tablet-PC mode", () => {
-    // Requested: on a タブレットパソコン the game-start button must not be shown
-    // all the time. Tablet PC keeps the favourite/details pair permanent (they
-    // cannot be hovered into existence with a finger) and leaves the launch
-    // button on its hover reveal, exactly like the desktop.
+  it("pins nothing on the poster in tablet-PC mode", () => {
+    // Requested: on a タブレットパソコン neither the favourite/details pair nor
+    // the game-start button is on screen all the time. It has a mouse, so it
+    // keeps the desktop's hover reveal for both.
+    const pinnedInHybrid = modeRules().filter((rule) => {
+      const selectors = selectorList(rule);
+      if (!selectors.some((selector) => selector.includes('data-interaction-mode="hybrid"'))) {
+        return false;
+      }
+      const map = new Map<string, string>();
+      rule.walkDecls((decl) => {
+        map.set(decl.prop, decl.value);
+      });
+      return map.get("opacity") === "1";
+    });
+    expect(pinnedInHybrid.map((rule) => selectorList(rule))).toEqual([]);
+
     const launchSelectors = modeSelectors().filter((selector) =>
       selector.includes("game-card-play-button"),
     );
@@ -373,24 +384,32 @@ describe("tablet: dialog height", () => {
 });
 
 describe("interaction mode drives the catalog buttons", () => {
-  it("shows them in tablet and hybrid, and not in desktop", () => {
-    // The reported request: the catalog buttons belong to tablet mode. They are
-    // keyed on the explicit mode, so choosing "tablet" on a laptop with a mouse
-    // still shows them, and choosing "desktop" on a touchscreen returns them to
-    // hover affordances.
+  it("shows them in tablet, and not in desktop or tablet PC", () => {
+    // The catalog buttons are keyed on the explicit mode, so choosing "tablet"
+    // on a laptop with a mouse still shows them, and choosing "desktop" on a
+    // touchscreen returns them to hover affordances. Tablet PC keeps the hover
+    // reveal for both the launch button and the favourite/details pair.
     const selectors = modeSelectors();
     expect(selectors).toContain('[data-interaction-mode="tablet"] .game-card .game-card-play-button');
     expect(selectors).toContain('[data-interaction-mode="tablet"] .game-card-quick-actions');
-    expect(selectors).toContain('[data-interaction-mode="hybrid"] .game-card-quick-actions');
-    // The launch button is deliberately absent from tablet PC (see its own
-    // test): only the favourite/details pair is permanent there.
     expect(selectors).not.toContain('[data-interaction-mode="hybrid"] .game-card .game-card-play-button');
+    expect(selectors).not.toContain('[data-interaction-mode="hybrid"] .game-card-quick-actions');
     expect(selectors.some((selector) => selector.includes('game-card'))).toBe(true);
-    // `desktop` must have no rules at all: its presentation is the base sheet.
-    const desktopRules = modeSelectors().filter((selector) =>
-      selector.startsWith('[data-interaction-mode="desktop"]'),
+    // `desktop`'s presentation is the base sheet, so the only rules allowed to
+    // name it are corrections that put the base sheet back after the
+    // coarse-pointer fallback above pinned the buttons on a touch-screen
+    // machine. Those may only hide; they must never pin.
+    const desktopRules = modeRules().filter((rule) =>
+      selectorList(rule).some((selector) => selector.startsWith('[data-interaction-mode="desktop"]')),
     );
-    expect(desktopRules).toEqual([]);
+    for (const rule of desktopRules) {
+      const map = new Map<string, string>();
+      rule.walkDecls((decl) => {
+        map.set(decl.prop, decl.value);
+      });
+      expect(map.get("opacity")).toBe("0");
+      expect(map.get("pointer-events")).toBe("none");
+    }
   });
 
   it("keeps the catalog buttons at their designed size on a machine with a mouse", () => {
@@ -528,6 +547,11 @@ describe("touch-screen laptop", () => {
       selectors.push(...selectorList(child));
     });
     expect(selectors).toContain(".game-card-quick-actions");
+    // タブレットパソコン matches `any-pointer: coarse` (it has a touchscreen),
+    // so the fallback has to hand the hover reveal back for that mode: the
+    // request is no permanently visible card buttons there either.
+    expect(selectors.some((selector) => selector.includes('[data-interaction-mode="hybrid"]'))).toBe(true);
+    expect(selectors.some((selector) => selector.includes('[data-interaction-mode="desktop"]'))).toBe(true);
   });
 });
 
