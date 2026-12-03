@@ -47,6 +47,14 @@ export interface HomePageProps {
   favoriteGameIds: string[];
   onToggleFavorite: (game: GameInfo) => void;
   isLoading: boolean;
+  /** The catalogue request failed and nothing is on screen to fall back on. */
+  loadFailed?: boolean;
+  /** Re-runs the catalogue request from the empty state. */
+  onRetryLoad?: () => void;
+  /** The shelf is empty only because locked titles were filtered out. */
+  emptyBecauseLocked?: boolean;
+  /** Takes the visitor to the setting that filters those titles. */
+  onOpenLockedGamesSetting?: () => void;
   selectedGameId: string;
   onSelectGame: (id: string) => void;
   selectedVariantByGameId: Record<string, string>;
@@ -299,6 +307,10 @@ export const HomePage = memo(function HomePage({
   favoriteGameIds,
   onToggleFavorite,
   isLoading,
+  loadFailed = false,
+  onRetryLoad,
+  emptyBecauseLocked = false,
+  onOpenLockedGamesSetting,
   selectedGameId,
   onSelectGame,
   selectedVariantByGameId,
@@ -1229,12 +1241,27 @@ export const HomePage = memo(function HomePage({
         ) : !hasGames ? (
           <div className="home-empty-state">
             <LayoutGrid size={44} className="home-empty-icon" />
-            <h3>{t("home.empty.noGamesFound")}</h3>
+            <h3>{t(loadFailed ? "home.empty.loadFailedTitle" : "home.empty.noGamesFound")}</h3>
             <p>
-              {searchQuery || selectedFilterIds.length > 0
-                ? t("home.empty.tryAdjustingSearch")
-                : t("home.empty.checkBackLater")}
+              {loadFailed ? (
+                t("home.empty.loadFailed")
+              ) : emptyBecauseLocked ? (
+                t("home.empty.lockedHiddenHint")
+              ) : searchQuery || selectedFilterIds.length > 0 ? (
+                t("home.empty.tryAdjustingSearch")
+              ) : (
+                t("home.empty.checkBackLater")
+              )}
             </p>
+            {emptyBecauseLocked && onOpenLockedGamesSetting ? (
+              <button type="button" className="home-empty-reset" onClick={onOpenLockedGamesSetting}>
+                {t("navigation.settings")}
+              </button>
+            ) : loadFailed && onRetryLoad ? (
+              <button type="button" className="home-empty-reset" onClick={onRetryLoad}>
+                {t("app.actions.retry")}
+              </button>
+            ) : null}
             {(searchQuery || selectedFilterIds.length > 0) && (
               <button
                 type="button"

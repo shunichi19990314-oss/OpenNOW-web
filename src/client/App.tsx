@@ -133,6 +133,13 @@ import {
   toLaunchErrorState,
   toLoadingStatus,
 } from "./lib/sessionState";
+import {
+  enqueuePendingSessionRelease,
+  flushPendingReleases,
+  loadPendingSessionReleases,
+  savePendingSessionReleases,
+  type PendingSessionRelease,
+} from "./lib/pendingSessionReleases";
 import { defaultDiagnostics, mergeNativeStreamStats } from "./lib/streamDiagnostics";
 import { applyTheme, applyThemePack, applyTranslucentUI, getThemePack } from "./lib/uiCustomization";
 import {
@@ -564,6 +571,14 @@ export function App(): JSX.Element {
   const sessionRef = useRef<SessionInfo | null>(null);
   const regionsRequestRef = useRef(0);
   const launchInFlightRef = useRef(false);
+  /**
+   * Session ids from a launch the visitor cancelled (or whose stop was
+   * refused) that still need a DELETE, so the rig seat stops counting against
+   * the account's concurrent-session limit. See lib/pendingSessionReleases.
+   */
+  const pendingSessionReleasesRef = useRef<PendingSessionRelease[]>(loadPendingSessionReleases());
+  /** Session ids whose DELETE already succeeded — never re-enqueue those. */
+  const stoppedSessionIdsRef = useRef<Set<string>>(new Set());
   const runtimeSnapshotRef = useRef<RuntimeSnapshot | null>(loadRuntimeSnapshot());
   /** Joins concurrent claim/resume calls for the same Cloud session id (single CloudMatch RESUME + signaling). */
   const claimResumePromisesRef = useRef<Map<string, Promise<void>>>(new Map());
@@ -693,6 +708,7 @@ export function App(): JSX.Element {
     variantByGameId,
     setVariantByGameId,
     isLoadingCatalog,
+    catalogError,
     isLoadingLibrary,
     isLoadingStorePanels,
     catalogFilterGroups,
@@ -1343,8 +1359,70 @@ export function App(): JSX.Element {
       clientId: target.clientId,
       deviceId: target.deviceId,
     });
+    // Only the ids a launch is currently holding need remembering; the set is
+    // capped so a long-lived tab cannot grow it without end.
+    if (stoppedSessionIdsRef.current.size >= 64) {
+      stoppedSessionIdsRef.current.clear();
+    }
+    stoppedSessionIdsRef.current.add(target.sessionId);
     return true;
   }, [authSession]);
+
+  const rememberPendingSessionRelease = useCallback((
+    target: Omit<PendingSessionRelease, "attempts"> & { attempts?: number },
+  ): void => {
+    pendingSessionReleasesRef.current = enqueuePendingSessionRelease(pendingSessionReleasesRef.current, target);
+    savePendingSessionReleases(pendingSessionReleasesRef.current);
+  }, []);
+
+  /**
+   * Replays the DELETEs a cancelled launch could not deliver.
+   *
+   * Runs before every launch and whenever the tab becomes visible again: a
+   * leftover queued seat is the only thing standing between the visitor and a
+   * fresh one, and GeForce NOW answers the retry with 3237093643
+   * (「セッションの上限に達しました…」) until that seat is actually gone.
+   */
+  const flushPendingSessionReleases = useCallback(async (reason: string): Promise<void> => {
+    const queued = pendingSessionReleasesRef.current;
+    if (queued.length === 0) return;
+    const result = await flushPendingReleases(queued, (entry) => stopSessionByTarget({
+      sessionId: entry.sessionId,
+      zone: entry.zone ?? "",
+      streamingBaseUrl: entry.streamingBaseUrl,
+      serverIp: entry.serverIp,
+      clientId: entry.clientId,
+      deviceId: entry.deviceId,
+    }));
+    pendingSessionReleasesRef.current = result.remaining;
+    savePendingSessionReleases(result.remaining);
+    if (result.released.length > 0) {
+      console.log(`[Session] Released ${result.released.length} leftover session(s) (${reason})`);
+    }
+    if (result.abandoned.length > 0) {
+      // The seat is gone upstream or permanently unreachable, so retrying it
+      // forever would only delay the next launch.
+      console.warn(`[Session] Giving up on ${result.abandoned.length} leftover session(s) (${reason})`);
+    }
+  }, [stopSessionByTarget]);
+
+  /** Hands one seat back immediately (used when a launch aborts). */
+  const releaseSessionSeat = useCallback(async (seat: PendingSessionRelease, reason: string): Promise<void> => {
+    rememberPendingSessionRelease(seat);
+    await flushPendingSessionReleases(reason);
+  }, [flushPendingSessionReleases, rememberPendingSessionRelease]);
+
+  useEffect(() => {
+    if (!authSession) return;
+    void flushPendingSessionReleases("tab visible");
+    const onVisible = (): void => {
+      if (document.visibilityState === "visible") {
+        void flushPendingSessionReleases("tab visible");
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [authSession, flushPendingSessionReleases]);
 
   useEffect(() => {
     if (!authSession || streamStatus !== "idle") {
@@ -2826,6 +2904,21 @@ export function App(): JSX.Element {
     setQueuePosition(undefined);
     warmNativeStreamerForLaunch();
     let launchGameContext: GameInfo = game;
+    // The seat this launch reserved, so every abort path inside the try below
+    // can hand it back instead of leaving it to count against the session
+    // limit. Declared out here because the catch/finally need it too.
+    let launchSeat: PendingSessionRelease | null = null;
+    const abandonLaunch = async (reason: string): Promise<void> => {
+      const seat = launchSeat;
+      launchSeat = null;
+      // `handleStopStream` may already have deleted this seat while the
+      // create/poll was in flight; replaying the DELETE would only produce an
+      // upstream "session not found" and re-queue it for nothing.
+      if (!seat || stoppedSessionIdsRef.current.has(seat.sessionId)) {
+        return;
+      }
+      await releaseSessionSeat(seat, reason);
+    };
 
     try {
       const token = authSession?.tokens.idToken ?? authSession?.tokens.accessToken;
@@ -2878,6 +2971,12 @@ export function App(): JSX.Element {
       );
       const launchStreamingBaseUrl = i2pStorageRegionBaseUrl ?? options?.streamingBaseUrl ?? effectiveStreamingBaseUrl;
       let existingSessionStrategy: ExistingSessionStrategy | undefined;
+
+      // A cancelled queue leaves a live seat that still counts toward the
+      // concurrent-session limit. Release those before we look at (or add to)
+      // the account's sessions, or the POST below is answered with 3237093643:
+      // 「セッションの上限に達しました。すでに別のセッションが実行中の可能性があります。」
+      await flushPendingSessionReleases("launch");
 
       // Check for active sessions first
       if (token) {
@@ -2955,6 +3054,22 @@ export function App(): JSX.Element {
       while (true) {
         try {
           newSession = await window.openNow.createSession(createSessionInput);
+          launchSeat = {
+            sessionId: newSession.sessionId,
+            streamingBaseUrl: newSession.streamingBaseUrl ?? launchStreamingBaseUrl,
+            serverIp: newSession.serverIp,
+            zone: newSession.zone ?? "prod",
+            clientId: newSession.clientId,
+            deviceId: newSession.deviceId,
+            attempts: 0,
+          };
+          // Even a "successful" create can arrive after the visitor pressed
+          // cancel: the abort latch was set while the POST was in flight, and
+          // the seat it just reserved is ours.
+          if (launchAbortRef.current) {
+            await abandonLaunch("launch cancelled");
+            return;
+          }
           break;
         } catch (createError) {
           const createUpstreamCode = (createError as { upstreamCode?: number } | null)?.upstreamCode;
@@ -3004,7 +3119,10 @@ export function App(): JSX.Element {
           while (elapsed < pollIntervalMs) {
             await sleep(tickMs);
             elapsed += tickMs;
-            if (launchAbortRef.current) return;
+            if (launchAbortRef.current) {
+              await abandonLaunch("launch cancelled");
+              return;
+            }
             // Sync ad-action responses from sessionRef into the local tracking variable
             // so shouldUseQueueAdPolling sees the updated adState immediately.
             const refSession = sessionRef.current;
@@ -3031,6 +3149,7 @@ export function App(): JSX.Element {
         }
 
         if (launchAbortRef.current) {
+          await abandonLaunch("launch cancelled");
           return;
         }
 
@@ -3138,9 +3257,16 @@ export function App(): JSX.Element {
       await window.openNow.connectSignaling(buildSignalingConnectRequest(sessionToConnect));
     } catch (error) {
       if (launchAbortRef.current) {
+        await abandonLaunch("launch cancelled");
         return;
       }
       console.error("Launch failed:", error);
+      // The rig was already reserved when the failure happened (e.g. the
+      // signaling handshake died). Nothing will ever claim it again, but it
+      // still occupies one of the account's session slots until GeForce NOW
+      // times it out — release it now so the retry is not refused with 3237093643
+      // 「セッションの上限に達しました」.
+      await abandonLaunch("launch failed");
       setLaunchError(toLaunchErrorState(t, error, loadingStep, launchGameContext));
       await disconnectSignalingControlled();
       clientRef.current?.dispose();
@@ -3159,6 +3285,7 @@ export function App(): JSX.Element {
     claimAndConnectSession,
     effectiveStreamingBaseUrl,
     refreshNavbarActiveSession,
+    releaseSessionSeat,
     resetSignalingRecoveryState,
     resetLaunchRuntime,
     resetStatsOverlayToPreference,
@@ -3559,7 +3686,18 @@ export function App(): JSX.Element {
       });
       setNavbarActiveSession(null);
     } catch (error) {
+      // A refused DELETE leaves the seat counting against the session limit,
+      // so remember it: the next launch retries, and if it still cannot be
+      // released the card goes away instead of reporting a session that the
+      // visitor already terminated.
       console.error("Navbar terminate failed:", error);
+      rememberPendingSessionRelease({
+        sessionId: navbarActiveSession.sessionId,
+        streamingBaseUrl: navbarActiveSession.streamingBaseUrl ?? (effectiveStreamingBaseUrl || undefined),
+        zone: "",
+        serverIp: navbarActiveSession.serverIp,
+      });
+      setNavbarActiveSession(null);
     } finally {
       navbarSessionActionInFlightRef.current = null;
       setIsTerminatingNavbarSession(false);
@@ -3572,6 +3710,7 @@ export function App(): JSX.Element {
     isTerminatingNavbarSession,
     navbarActiveSession,
     refreshNavbarActiveSession,
+    rememberPendingSessionRelease,
     stopSessionByTarget,
     streamStatus,
     t,
@@ -3590,14 +3729,27 @@ export function App(): JSX.Element {
 
       const current = sessionRef.current;
       if (current) {
-        await stopSessionByTarget({
+        // Cancelling mid-queue: the rig seat exists from the moment
+        // POST /v2/session answered, so remember how to reach it. A stop that
+        // loses the race with a still-in-flight create leaves nothing in
+        // sessionRef, and one that the edge refuses throws — both cases are
+        // replayed by flushPendingSessionReleases, otherwise the seat keeps
+        // counting toward the limit and the *next* launch is refused with
+        // 「セッションの上限に達しました」.
+        const releaseTarget = {
+          sessionId: current.sessionId,
           streamingBaseUrl: current.streamingBaseUrl,
           serverIp: current.serverIp,
           zone: current.zone,
-          sessionId: current.sessionId,
           clientId: current.clientId,
           deviceId: current.deviceId,
-        });
+        };
+        try {
+          await stopSessionByTarget(releaseTarget);
+        } catch (stopError) {
+          console.warn("Stop failed; the session will be released before the next launch:", stopError);
+          rememberPendingSessionRelease(releaseTarget);
+        }
       }
 
       clientRef.current?.dispose();
@@ -3609,7 +3761,7 @@ export function App(): JSX.Element {
     } catch (error) {
       console.error("Stop failed:", error);
     }
-  }, [endPlaytimeSession, markExplicitSignalingShutdown, refreshNavbarActiveSession, resetLaunchRuntime, resolveExitPrompt, stopSessionByTarget, streamingGame]);
+  }, [endPlaytimeSession, markExplicitSignalingShutdown, refreshNavbarActiveSession, rememberPendingSessionRelease, resetLaunchRuntime, resolveExitPrompt, stopSessionByTarget, streamingGame]);
 
   const handleDismissLaunchError = useCallback(async () => {
     markExplicitSignalingShutdown();
@@ -3908,6 +4060,16 @@ export function App(): JSX.Element {
     () => (navbarActiveSession ? [navbarActiveSession.appId] : []),
     [navbarActiveSession?.appId],
   );
+
+  /**
+   * Home's retry button for the empty-shelf state: re-runs the same
+   * session-wide load a sign-in performs, so one click restores catalogue,
+   * hero and library together.
+   */
+  const handleRetryCatalogLoad = useCallback((): void => {
+    if (!authSession) return;
+    void catalogOpsRef.current.loadSessionRuntimeData(authSession);
+  }, [authSession]);
 
   const activeSessionGameTitle = useMemo(() => {
     if (!navbarActiveSession) return null;
@@ -4473,6 +4635,10 @@ export function App(): JSX.Element {
                 favoriteGameIds={settings.favoriteGameIds}
                 onToggleFavorite={handleToggleFavorite}
                 isLoading={effectiveControllerMode ? isLoadingStorePanels : isLoadingCatalog}
+                loadFailed={catalogError}
+                onRetryLoad={handleRetryCatalogLoad}
+                emptyBecauseLocked={games.length > 0 && filteredGames.length === 0}
+                onOpenLockedGamesSetting={() => handleOpenSettingsSection("game")}
                 selectedGameId={selectedGameId}
                 onSelectGame={setSelectedGameId}
                 selectedVariantByGameId={variantByGameId}
