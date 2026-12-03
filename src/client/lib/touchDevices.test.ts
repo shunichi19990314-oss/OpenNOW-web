@@ -174,11 +174,11 @@ describe("interaction mode", () => {
     // The middle case the old boolean could not express: touch-sized targets
     // *and* the keyboard/mouse path that a laptop still uses.
     const hybrid = resolveInteractionCapabilities("hybrid");
-    expect(hybrid.catalogActionsAlwaysVisible).toBe(true);
+    // Requested: in tablet-PC mode neither the favourite/details pair nor the
+    // game-start button is on screen all the time. It has a mouse, so it keeps
+    // the desktop's hover reveal for both.
+    expect(hybrid.catalogActionsAlwaysVisible).toBe(false);
     expect(hybrid.touchSizedTargets).toBe(true);
-    // Requested: in tablet-PC mode the game-start button must not be on screen
-    // all the time. The favourite/details pair is what a finger cannot hover
-    // into existence, so that is what stays permanent.
     expect(hybrid.catalogLaunchAlwaysVisible).toBe(false);
     expect(hybrid.hidePointer).toBe(false);
     expect(hybrid.pointerLock).toBe(true);
@@ -288,6 +288,8 @@ describe("touch-screen laptop", () => {
     const capabilities = resolveInteractionCapabilities(mode);
     expect(capabilities.hidePointer).toBe(false);
     expect(capabilities.pointerLock).toBe(true);
-    expect(capabilities.catalogActionsAlwaysVisible).toBe(true);
+    // Requested for タブレットパソコン: no card button is permanently on the
+    // poster there either — the mouse can hover them into existence.
+    expect(capabilities.catalogActionsAlwaysVisible).toBe(false);
   });
 });

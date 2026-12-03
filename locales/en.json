@@ -967,7 +967,7 @@
       },
       "interactionModeHint": {
         "desktop": "Mouse and keyboard. The catalog buttons appear on hover, and pointer lock and hover affordances are used.",
-        "hybrid": "Keyboard and touch together: 44px touch targets and always-visible favourite/details buttons, while the mouse cursor, hover and pointer lock keep working. The game-start button appears on hover.",
+        "hybrid": "Keyboard and touch together: 44px touch targets are added while the mouse cursor and pointer lock keep working. The catalog buttons (favourite, details and game-start) appear on hover, exactly as on a desktop.",
         "tablet": "Touch only. The catalog buttons, including the game-start button, are always visible, the on-screen gamepad is used, and the in-game mouse pointer is hidden. Pointer lock is not used."
       },
       "touchGamepad": "Touch gamepad overlay",

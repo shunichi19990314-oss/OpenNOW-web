@@ -4221,16 +4221,28 @@ body,
    the mode attribute is painted, and so a machine with no hover at all is not
    dependent on a stored setting.
 
-   `(hover: none)` alone only covers devices with no hovering pointer: a
-   touch-screen laptop reports `hover: hover` for its trackpad and never took
-   this branch, hence `any-pointer: coarse` as well. */
+   `(hover: none)` alone only covers devices with no hovering pointer, so
+   `any-pointer: coarse` is needed for a touch-screen laptop. That second query
+   matches a タブレットパソコン too, which is why the explicit `desktop` and
+   `hybrid` modes are excluded here: in both of them the request is the
+   desktop's hover reveal, and the stored choice has to win over the hardware
+   query. Only `tablet` (and a device with no mode attribute yet) keeps the
+   buttons on screen. */
 @media (hover: none), (any-pointer: coarse) {
   .game-card-quick-actions {
     opacity: 1;
     transform: none;
     pointer-events: auto;
   }
+
+  [data-interaction-mode="desktop"] .game-card:not(:hover):not(:focus-within) .game-card-quick-actions,
+  [data-interaction-mode="hybrid"] .game-card:not(:hover):not(:focus-within) .game-card-quick-actions {
+    opacity: 0;
+    transform: translateY(-4px);
+    pointer-events: none;
+  }
 }
+
 /* Card info — overlaid at the bottom of the poster */
 .game-card-info {
   position: absolute;
@@ -15204,13 +15216,10 @@ body {
    machine (a laptop with a mouse, a tablet with a keyboard attached), and
    choosing "desktop" turns them back into hover affordances.
 
-   `hybrid` (タブレットパソコン) deliberately keeps the launch button on its
-   hover reveal and shows only the favourite/details pair permanently. The
-   request was explicit: on a tablet PC the game-start button must not be shown
-   all the time. Those two buttons cannot hover into existence on a finger, so
-   they are the half that has to be permanent; the launch control stays on
-   hover, exactly as on the desktop, and the details view still launches the
-   game.
+   `hybrid` (タブレットパソコン) is deliberately absent from both rules. It
+   still has a mouse, so it keeps the desktop's hover reveal for the launch
+   button *and* for the favourite/details pair: neither is permanently on
+   screen there. Only `tablet`, where a finger is the only pointer, pins them.
 
    The selectors repeat the hover rule at equal specificity and sit later in the
    file, so they win without an `!important`. */
@@ -15221,8 +15230,7 @@ body {
   pointer-events: auto;
 }
 
-[data-interaction-mode="tablet"] .game-card-quick-actions,
-[data-interaction-mode="hybrid"] .game-card-quick-actions {
+[data-interaction-mode="tablet"] .game-card-quick-actions {
   opacity: 1;
   transform: none;
   pointer-events: auto;
@@ -15247,8 +15255,7 @@ body {
    Deliberately `(pointer: coarse)` only, unlike every other block in this file:
    on a touch-screen laptop the primary pointer is a mouse, so this one extra
    size step is exactly what does not belong there. The 44px launch target is
-   already guaranteed by the mode rule above. Tablet PC is not listed: it has no
-   always-visible launch button left to enlarge. */
+   already guaranteed by the mode rule above. */
 @media (pointer: coarse) {
   [data-interaction-mode="tablet"] .game-card .game-card-play-button {
     width: 48px;
