@@ -184,7 +184,10 @@
       "loadingGames": "ゲームを読み込み中...",
       "noGamesFound": "ゲームが見つかりません",
       "tryAdjustingSearch": "検索用語やフィルターを調整してみてください",
-      "checkBackLater": "新しい追加情報については、後でもう一度確認してください"
+      "checkBackLater": "新しい追加情報については、後でもう一度確認してください",
+      "loadFailedTitle": "カタログを読み込めませんでした",
+      "loadFailed": "通信状況を確認して再試行してください。",
+      "lockedHiddenHint": "設定の「未所有のゲームを隠す」が有効になっている可能性があります。"
     },
     "controller": {
       "eyebrow": "コントローラーストア",
@@ -1316,7 +1319,7 @@
     "launchUnknown": "ゲームを開始できませんでした。もう一度試してください。",
     "launchFailedTitle": "起動に失敗しました",
     "duplicateSessionTitle": "重複セッションが検出されました",
-    "duplicateSessionDescription": "あなたのアカウントでは別のセッションがすでに実行されています。最初にそれを閉じるか、タイムアウトになるまで待ってから、再度起動します。",
+    "duplicateSessionDescription": "あなたのアカウントでは別のセッションがすでに実行されています。キャンセルした待機中のセッションは、次に起動するときに自動で終了します。もう一度起動し直してください。それでも解決しない場合は、しばらく待ってからお試しください。",
     "insufficientPlayabilityTitle": "メンバーシップのアップグレードが必要です",
     "insufficientPlayabilityDescription": "現在の GeForce NOW メンバーシップではこのゲームをプレイできません。上位ティアにアップグレードして再試行してください。",
     "insufficientPlayabilityTierDescription": "このゲームには GeForce NOW の{{tier}}が必要です。メンバーシップをアップグレードするとプレイできます。",

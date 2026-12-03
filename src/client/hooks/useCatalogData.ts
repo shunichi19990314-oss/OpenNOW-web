@@ -101,6 +101,8 @@ export interface CatalogData {
   ) => Promise<void>;
   clearSessionCatalog: (mode: CatalogClearMode, options?: ClearSessionCatalogOptions) => void;
   loadGames: (targetSource: "main" | "library", options?: { background?: boolean }) => Promise<void>;
+  /** True when the last catalogue request failed and nothing is on screen. */
+  catalogError: boolean;
   loadStorePanels: (options?: { force?: boolean; background?: boolean }) => Promise<void>;
   handleMarkGameOwned: (game: GameInfo, selectedVariantId?: string) => Promise<void>;
   handleSelectGameVariant: (gameId: string, variantId: string) => void;
@@ -154,6 +156,7 @@ export function useCatalogData({
   const [selectedGameId, setSelectedGameId] = useState("");
   const [variantByGameId, setVariantByGameId] = useState<Record<string, string>>({});
   const [isLoadingCatalog, setIsLoadingCatalog] = useState(false);
+  const [catalogError, setCatalogError] = useState(false);
   const [isLoadingLibrary, setIsLoadingLibrary] = useState(false);
   const [isLoadingStorePanels, setIsLoadingStorePanels] = useState(false);
   const [catalogFilterGroups, setCatalogFilterGroups] = useState<CatalogFilterGroup[]>([]);
@@ -194,6 +197,7 @@ export function useCatalogData({
   }, []);
 
   const applyCatalogBrowseResult = useCallback((catalogResult: CatalogBrowseResult): void => {
+    setCatalogError(false);
     setGames(catalogResult.games);
     setCatalogFilterGroups(catalogResult.filterGroups);
     setCatalogSortOptions(catalogResult.sortOptions);
@@ -258,6 +262,7 @@ export function useCatalogData({
     if (!snapshot) {
       return null;
     }
+    setCatalogError(false);
 
     setGames(snapshot.games);
     setLibraryGames(snapshot.libraryGames);
@@ -360,6 +365,10 @@ export function useCatalogData({
       setCatalogSortOptions([]);
       setCatalogTotalCount(0);
       setCatalogSupportedCount(0);
+      // Without this the grid simply stayed empty and `isLoadingCatalog`
+      // dropped to false, i.e. the visitor saw the permanent "ゲームが見つかり
+      // ません" shelf while the request had actually failed.
+      setCatalogError(true);
     }).finally(() => {
       if (isCurrentLoad() && !background) setIsLoadingCatalog(false);
     });
@@ -448,6 +457,7 @@ export function useCatalogData({
     setCatalogSupportedCount(0);
     setIsLoadingCatalog(false);
     setIsLoadingLibrary(false);
+    setCatalogError(false);
 
     if (mode === "logout") {
       clearCatalogSnapshot();
@@ -531,6 +541,9 @@ export function useCatalogData({
       applyVariantSelections(result);
     } catch (error) {
       console.error("Failed to load games:", error);
+      if (targetSource === "main" && loadId === catalogLoadIdRef.current) {
+        setCatalogError(true);
+      }
     } finally {
       const stillLatest = targetSource === "main"
         ? loadId === catalogLoadIdRef.current
@@ -540,6 +553,24 @@ export function useCatalogData({
       }
     }
   }, [activeSessionProxyUrl, applyCatalogBrowseResult, applyVariantSelections, authSession, effectiveStreamingBaseUrl, featuredGames.length, searchQuery, catalogFilterKey, catalogSelectedSortId]);
+
+  /**
+   * A cancelled launch (or a network blip during one) must not leave the Home
+   * shelf permanently empty: the visitor comes back to the tab and gets
+   * nothing with no way to retry. Reloading on visibility restore is cheap —
+   * the catalogue request is the same one a navigation would issue — and it
+   * self-heals the case where the first attempt was refused or dropped.
+   */
+  useEffect(() => {
+    if (!authSession || currentPage !== "home" || isInitializing) return undefined;
+    const onVisible = (): void => {
+      if (document.visibilityState !== "visible") return;
+      if (games.length > 0 || isLoadingCatalog) return;
+      void loadGames("main", { background: false });
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [authSession, currentPage, games.length, isInitializing, isLoadingCatalog, loadGames]);
 
   const loadStorePanels = useCallback(async (options?: { force?: boolean; background?: boolean }) => {
     const session = authSession;
@@ -753,6 +784,7 @@ export function useCatalogData({
     variantByGameId,
     setVariantByGameId,
     isLoadingCatalog,
+    catalogError,
     isLoadingLibrary,
     isLoadingStorePanels,
     catalogFilterGroups,

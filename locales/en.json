@@ -188,7 +188,10 @@
       "loadingGames": "Loading games...",
       "noGamesFound": "No games found",
       "tryAdjustingSearch": "Try adjusting your search terms or filters",
-      "checkBackLater": "Check back later for new additions"
+      "checkBackLater": "Check back later for new additions",
+      "loadFailedTitle": "The catalogue could not be loaded",
+      "loadFailed": "Check your connection and try again.",
+      "lockedHiddenHint": "“Hide games you do not own” may be turned on in Settings."
     },
     "controller": {
       "eyebrow": "CONTROLLER STORE",
@@ -1324,7 +1327,7 @@
     "launchUnknown": "The game could not start. Please try again.",
     "launchFailedTitle": "Launch Failed",
     "duplicateSessionTitle": "Duplicate Session Detected",
-    "duplicateSessionDescription": "Another session is already running on your account. Close it first or wait for it to timeout, then launch again.",
+    "duplicateSessionDescription": "Another session is already running on your account. A queued session you cancelled is now closed automatically the next time you launch, so try launching again; if it is still refused, wait a moment and retry.",
     "insufficientPlayabilityTitle": "Membership Upgrade Required",
     "insufficientPlayabilityDescription": "Your current GeForce NOW membership is not high enough to play this game. Upgrade to a higher tier and try again.",
     "insufficientPlayabilityTierDescription": "This game requires {{tier}} on GeForce NOW. Upgrade your membership to play it.",
