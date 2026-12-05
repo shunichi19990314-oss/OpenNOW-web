@@ -40,3 +40,34 @@ export function resolveFeaturedOwnership(
 export function canPersistFeatured(ownerKey: string | null, sessionKey: string): boolean {
   return ownerKey !== null && ownerKey === sessionKey;
 }
+
+/**
+ * Identity of the account a hero belongs to: the signed-in user plus the
+ * provider endpoint their catalogue came from.
+ *
+ * The provider is part of the key because switching region/provider changes the
+ * MARQUEE panel while the user id stays the same — leaving it out would let one
+ * store's hero stay on screen after the other store was selected.
+ *
+ * Note this is the *provider* URL, not the effective (possibly region-overridden)
+ * catalogue base URL: the hero route is always fetched from the provider, so a
+ * key built from a region override would never match the identity on screen.
+ */
+export function featuredOwnerKeyFor(userId: string, streamingServiceUrl: string): string {
+  return `${userId}\0${streamingServiceUrl}`;
+}
+
+/**
+ * Whether a hero response that was requested for `requestedKey` may still be
+ * painted, given the account the app is showing now.
+ *
+ * `currentKey` is deliberately the *current session*, not the owner of the
+ * visible list: after a switch the hero is cleared, so there is nothing on
+ * screen to compare against and the late response would otherwise be accepted.
+ */
+export function canPaintFeaturedResponse(
+  requestedKey: string | null,
+  currentKey: string | null,
+): boolean {
+  return requestedKey !== null && requestedKey === currentKey;
+}

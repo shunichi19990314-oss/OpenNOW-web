@@ -160,14 +160,18 @@ describe("diagnostics stream error paths", () => {
   const source = readFileSync(new URL("./api.ts", import.meta.url), "utf8");
 
   it("never sets a status code after the stream has started", () => {
-    // `response.end()` + `return` is the only mid-stream refusal: the headers
-    // went out with the first chunk, so a 429 there would throw
-    // ERR_HTTP_HEADERS_SENT.
+    // Every 429 in this handler must be a *pre-flight* refusal: the headers go
+    // out with the first chunk, so any status set later throws
+    // ERR_HTTP_HEADERS_SENT and takes the socket down with it.
     const streamHandler = source.slice(source.indexOf('app.get("/api/speedtest/stream"'));
     const body = streamHandler.slice(0, streamHandler.indexOf('app.get("/api/providers"'));
-    // The only 429 in the handler is the pre-flight concurrency refusal.
-    expect(body.match(/status\(429\)/g) ?? []).toHaveLength(1);
-    expect(body.indexOf("status(429)")).toBeLessThan(body.indexOf("response.write(chunk)"));
+    const statusUsages = [...body.matchAll(/status\(429\)/g)].map((match) => match.index ?? -1);
+    // Two pre-flight refusals: the concurrent-stream cap and the byte budget.
+    expect(statusUsages).toHaveLength(2);
+    const firstWrite = body.indexOf("response.write(chunk)");
+    for (const index of statusUsages) {
+      expect(index).toBeLessThan(firstWrite);
+    }
   });
 
   it("writes back-pressure waits through a helper that removes its listeners", () => {
