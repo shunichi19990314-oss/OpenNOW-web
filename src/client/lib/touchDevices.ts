@@ -261,8 +261,27 @@ export interface InteractionCapabilities {
    * video and the `cursor_channel` overlay canvas.
    */
   hidePointer: boolean;
-  /** Auto pointer lock and auto fullscreen. Meaningless without a mouse. */
+  /**
+   * Pointer lock is *allowed*: an explicit gesture (a click on the stream, the
+   * sidebar's 「マウスをキャプチャ」, the shortcut) may capture the pointer.
+   */
   pointerLock: boolean;
+  /**
+   * Pointer lock may be taken *without a gesture of its own*.
+   *
+   * Distinct from {@link InteractionCapabilities.pointerLock} because the two
+   * answer different questions, and conflating them is the タブレットパソコン
+   * report: a hybrid machine has a mouse, so a lock is legitimate — but the app
+   * was also grabbing the pointer on window focus, on the pointer merely
+   * entering the stream, and at stream start. On a tablet PC that is driven by
+   * touch most of the time, every one of those turned the session into
+   * relative-mouse mode while the visitor had not touched the mouse at all
+   * (「マウスを操作しなくてもタブを切り替えるとゲーム内のマウスになってしまう」).
+   *
+   * So: `desktop` captures implicitly, `hybrid` waits for an explicit gesture,
+   * `tablet` cannot capture at all.
+   */
+  autoPointerLock: boolean;
 }
 
 /**
@@ -318,6 +337,7 @@ export function resolveInteractionCapabilities(mode: InteractionMode): Interacti
         gamepad: true,
         hidePointer: true,
         pointerLock: false,
+        autoPointerLock: false,
       };
     case "hybrid":
       // Everything touch brings, minus the things that would take the mouse
@@ -331,6 +351,9 @@ export function resolveInteractionCapabilities(mode: InteractionMode): Interacti
         gamepad: false,
         hidePointer: false,
         pointerLock: true,
+        // A tablet PC keeps the mouse path (click / sidebar / shortcut) but
+        // never captures on its own — that was the "タブを切り替えると" bug.
+        autoPointerLock: false,
       };
     case "desktop":
     default:
@@ -341,6 +364,7 @@ export function resolveInteractionCapabilities(mode: InteractionMode): Interacti
         gamepad: false,
         hidePointer: false,
         pointerLock: true,
+        autoPointerLock: true,
       };
   }
 }
