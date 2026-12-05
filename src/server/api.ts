@@ -349,6 +349,26 @@ export function registerApi(app: Express): void {
     }
 
     try {
+      // Spend the first accounting step *before* the first byte leaves.
+      //
+      // This is the only point at which an exhausted budget can still be
+      // reported as an HTTP status: once `response.write()` runs, the headers
+      // are on the wire and `setHeader()`/`status()` throw
+      // ERR_HTTP_HEADERS_SENT, which the error handler cannot turn into a JSON
+      // body either — the socket is destroyed and the caller sees a truncated
+      // `200` with no `Retry-After` to wait on. Claiming one step up front
+      // costs an aborted probe 1 MiB (the same granularity the mid-stream
+      // accounting already uses) and gives an over-budget client a clean 429.
+      const preflightRetrySec = claimStreamBytes(clientKey, STREAM_BUDGET_ACCOUNTING_STEP_BYTES);
+      if (preflightRetrySec !== null) {
+        response.setHeader("Retry-After", String(preflightRetrySec));
+        response.setHeader("Cache-Control", "no-store");
+        response.status(429).json({
+          error: "Wi-Fi 診断の通信量が上限に達しました。少し待ってからもう一度お試しください。",
+        });
+        return;
+      }
+
       const chunk = Buffer.allocUnsafe(SPEED_TEST_CHUNK_BYTES);
       for (let offset = 0; offset < chunk.length; offset += 1) {
         chunk[offset] = 0x20 + ((offset * 31 + 7) % 95);
@@ -361,20 +381,21 @@ export function registerApi(app: Express): void {
 
       const startedAt = Date.now();
       let written = 0;
-      let chargedBytes = 0;
+      // The pre-flight claim above already paid for the first step.
+      let chargedBytes = STREAM_BUDGET_ACCOUNTING_STEP_BYTES;
 
       while (written < SPEED_TEST_STREAM_MAX_BYTES && !response.writableEnded && !response.destroyed) {
-        // Charge the budget a MiB at a time, for bytes actually written. The
-        // refusal cannot be a status code here — the headers went out with the
-        // first chunk — so a caller that has spent its budget is cut off by
-        // hanging up. Rejecting *before* the stream starts (below) is the case
-        // that still gets a clean 429.
+        // Charge the budget a MiB at a time, for bytes actually written. A
+        // refusal here cannot be a status code — the headers went out with the
+        // first chunk — so the response is simply ended; touching a header at
+        // this point throws ERR_HTTP_HEADERS_SENT and destroys the socket,
+        // which surfaced to the client as a truncated 200 plus a
+        // `TypeError: terminated` instead of a usable answer.
         if (written - chargedBytes >= STREAM_BUDGET_ACCOUNTING_STEP_BYTES) {
           const step = written - chargedBytes;
           chargedBytes = written;
           const retryAfterSec = claimStreamBytes(clientKey, step);
           if (retryAfterSec !== null) {
-            response.setHeader("Retry-After", String(retryAfterSec));
             response.end();
             return;
           }

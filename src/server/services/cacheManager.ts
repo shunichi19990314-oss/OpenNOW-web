@@ -71,12 +71,27 @@ class CacheManager {
       const now = Date.now();
       const ageSeconds = Math.round((now - parsed.metadata.timestamp) / 1000);
       if (now > parsed.metadata.expiresAt) {
+        // An expired entry is a miss, not a hit.
+        //
+        // It used to be returned with nothing but a log line — "Cache hit
+        // (stale)" — and the callers (`browseCatalog`, `fetchLibraryGames`,
+        // `fetchPublicGames`, `fetchStorePanels`) do not re-check the metadata
+        // themselves, so every one of them served 12-hour-old data until an
+        // explicit invalidation happened to run. A cached catalogue that can
+        // only be refreshed by logging out is the bug, so the expired payload
+        // is dropped here and the caller refetches.
+        //
+        // Deleting the file also keeps the directory from filling with entries
+        // that can never be used again.
         console.log(
-          `[CACHE] Cache hit (stale): ${key} (age: ${ageSeconds}s, expired ${Math.round((now - parsed.metadata.expiresAt) / 1000)}s ago)`,
+          `[CACHE] Cache expired, refetching: ${key} (age: ${ageSeconds}s, expired ${Math.round((now - parsed.metadata.expiresAt) / 1000)}s ago)`,
         );
-      } else {
-        console.log(`[CACHE] Cache hit: ${key} (age: ${ageSeconds}s)`);
+        await this.invalidateCache(key).catch((error: unknown) => {
+          console.warn(`[CACHE] Failed to delete expired entry: ${key}`, error);
+        });
+        return null;
       }
+      console.log(`[CACHE] Cache hit: ${key} (age: ${ageSeconds}s)`);
       return parsed;
     } catch (error) {
       console.error(`[CACHE] Error reading cache file: ${key}`, error);

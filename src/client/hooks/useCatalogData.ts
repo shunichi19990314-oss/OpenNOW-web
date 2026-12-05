@@ -31,7 +31,12 @@ import {
   markGameOwnedInPanels,
   upsertMarkedOwnedLibraryGame,
 } from "../lib/gameOwnershipMutators";
-import { canPersistFeatured, resolveFeaturedOwnership } from "../lib/featuredOwnership";
+import {
+  canPaintFeaturedResponse,
+  canPersistFeatured,
+  featuredOwnerKeyFor,
+  resolveFeaturedOwnership,
+} from "../lib/featuredOwnership";
 import {
   buildProxyAwareCatalogQueryKey,
   getSessionProxyUiScope,
@@ -131,9 +136,19 @@ export function useCatalogData({
    * after switching A → B left A's carousel on screen under B's name.
    */
   const featuredOwnerRef = useRef<string | null>(null);
+  /**
+   * The account the app is showing *right now*.
+   *
+   * Separate from `featuredOwnerRef`, which only records who the hero on screen
+   * came from (and is null while no list is shown). A background hero request
+   * has to compare against the current identity, not against "whose hero is
+   * visible" — otherwise an account switch that cleared the hero leaves nothing
+   * to compare with and A's late response is accepted for B.
+   */
+  const activeOwnerKeyRef = useRef<string | null>(null);
   /** Identity of the account a hero belongs to. */
   const featuredOwnerKey = (session: Pick<AuthSession, "user" | "provider">): string =>
-    `${session.user.userId}\0${session.provider.streamingServiceUrl}`;
+    featuredOwnerKeyFor(session.user.userId, session.provider.streamingServiceUrl);
 
   const applyFeaturedGames = useCallback((next: GameInfo[]): void => {
     latestFeaturedGamesRef.current = next;
@@ -268,6 +283,7 @@ export function useCatalogData({
     setLibraryGames(snapshot.libraryGames);
     const rememberedFeatured = Array.isArray(snapshot.featuredGames) ? snapshot.featuredGames : [];
     featuredOwnerRef.current = featuredOwnerKey(session);
+    activeOwnerKeyRef.current = featuredOwnerRef.current;
     if (rememberedFeatured.length > 0) {
       // Shown immediately so the hero is not a skeleton on a return visit; the
       // background load below replaces it with the current list.
@@ -298,6 +314,9 @@ export function useCatalogData({
     const background = options?.background === true;
     const proxyUrl = options?.proxyUrl ?? activeSessionProxyUrl;
     const ownerKey = featuredOwnerKey(session);
+    // Recorded before any await, so a hero request that is already in flight
+    // for the previous account can see that it is stale when it lands.
+    activeOwnerKeyRef.current = ownerKey;
 
     const shownOwnership = {
       ownerKey: featuredOwnerRef.current,
@@ -459,6 +478,10 @@ export function useCatalogData({
     setIsLoadingLibrary(false);
     setCatalogError(false);
 
+    // Whatever was in flight is no longer for the account on screen; a hero
+    // response that lands after this must not be painted.
+    activeOwnerKeyRef.current = null;
+
     if (mode === "logout") {
       clearCatalogSnapshot();
       setVariantByGameId({});
@@ -523,8 +546,22 @@ export function useCatalogData({
         }
         applyCatalogBrowseResult(catalogResult);
         if (featuredGames.length === 0) {
+          // `loadId` alone is not enough to guard the hero: it only proves the
+          // *catalogue* request is still the newest one. An account switch
+          // mid-flight (`A → B`) bumps the runtime-load generation, not this
+          // counter, so a slow refresh started for A could land after B is on
+          // screen and paint A's titles with no owner stamp — and if B's own
+          // featured request then failed, nothing would ever correct it.
+          // Compare the identity the request was made for against the identity
+          // that is current now, and drop the response otherwise.
+          const requestOwnerKey = authSession
+            ? featuredOwnerKey(authSession)
+            : featuredOwnerKeyFor(userId, baseUrl);
           void window.openNow.fetchFeaturedGames({ token, userId, providerStreamingBaseUrl: baseUrl, proxyUrl }).then((featured) => {
-            if (loadId === catalogLoadIdRef.current && featured.length > 0) applyFeaturedGames(featured);
+            if (loadId !== catalogLoadIdRef.current || featured.length === 0) return;
+            if (!canPaintFeaturedResponse(requestOwnerKey, activeOwnerKeyRef.current)) return;
+            featuredOwnerRef.current = requestOwnerKey;
+            applyFeaturedGames(featured);
           }).catch((error) => {
             console.warn("Featured games refresh failed:", error);
           });

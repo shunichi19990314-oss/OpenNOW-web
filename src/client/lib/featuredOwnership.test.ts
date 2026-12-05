@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { canPersistFeatured, resolveFeaturedOwnership } from "./featuredOwnership";
+import {
+  canPaintFeaturedResponse,
+  canPersistFeatured,
+  featuredOwnerKeyFor,
+  resolveFeaturedOwnership,
+} from "./featuredOwnership";
 
 /**
  * The hero may outlive a failed refresh, but never its account.
@@ -37,5 +42,22 @@ describe("featured hero ownership", () => {
     expect(canPersistFeatured(accountA, accountA)).toBe(true);
     expect(canPersistFeatured(accountA, accountB)).toBe(false);
     expect(canPersistFeatured(null, accountB)).toBe(false);
+  });
+
+  it("rejects a hero response that an account switch made stale", () => {
+    // The refresh path in `loadGames` used to be guarded only by the catalogue
+    // load id, which an account switch does not bump: A's late response was
+    // painted for B. Comparing the identity the request was made for against
+    // the identity on screen now is what closes that.
+    expect(canPaintFeaturedResponse(accountA, accountA)).toBe(true);
+    expect(canPaintFeaturedResponse(accountA, accountB)).toBe(false);
+    // Signed out while the request was in flight.
+    expect(canPaintFeaturedResponse(accountA, null)).toBe(false);
+    expect(canPaintFeaturedResponse(null, accountA)).toBe(false);
+  });
+
+  it("keys the hero on the provider endpoint, not the user alone", () => {
+    expect(featuredOwnerKeyFor("user-a", "https://np-1.example")).toBe(accountA);
+    expect(featuredOwnerKeyFor("user-a", "https://np-2.example")).not.toBe(accountA);
   });
 });
