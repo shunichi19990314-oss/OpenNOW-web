@@ -792,7 +792,8 @@ body,
 }
 
 .navbar-account-add,
-.navbar-account-signout-all {
+.navbar-account-signout-all,
+.navbar-account-lock {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -821,6 +822,16 @@ body,
 .navbar-account-signout-all:hover {
   background: color-mix(in srgb, var(--error) 14%, transparent);
   color: var(--error);
+}
+
+/* 「今すぐロック」はサインアウトの下、破壊的でない操作として控えめに置く。 */
+.navbar-account-lock {
+  margin-bottom: 8px;
+}
+
+.navbar-account-lock:hover {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--ink);
 }
 
 .navbar-logout {

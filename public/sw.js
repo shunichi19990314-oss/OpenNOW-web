@@ -9,7 +9,7 @@
  * Vite emits content-hashed asset filenames, so hashed bundles are cached
  * permanently and a version bump naturally leaves old entries unreferenced.
  */
-const CACHE_VERSION = "opennow-v2-ja";
+const CACHE_VERSION = "opennow-v3-ja";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const ASSET_CACHE = `${CACHE_VERSION}-assets`;
 const APP_SHELL = ["/", "/index.html", "/manifest.webmanifest"];
@@ -41,6 +41,11 @@ self.addEventListener("activate", (event) => {
 function isNeverCached(url) {
   return url.pathname.startsWith("/api/") ||
     url.pathname.startsWith("/src/") ||
+    // The password gate answers 402 with its own HTML form. Caching it would
+    // (a) wedge a visitor on the unlock screen after the shell has been
+    // fetched once offline, and (b) leave the gate page in the profile after
+    // the password is lifted.
+    url.pathname.startsWith("/access") ||
     url.origin !== self.location.origin;
 }
 
@@ -68,11 +73,15 @@ self.addEventListener("fetch", (event) => {
   if (isNavigation || APP_SHELL.includes(url.pathname)) {
     event.respondWith(
       fetchAndCache(request, SHELL_CACHE)
-        .then((response) =>
-          response.ok
+        .then((response) => {
+          // 402 = the site password gate. It is a *page*, not a failure, so it
+          // must reach the visitor as-is — never be replaced by the cached app
+          // shell (which would look like an unlocked site) and never be cached.
+          if (response.status === 402) return response;
+          return response.ok
             ? response
-            : cachedShell(request).then((cached) => cached ?? response),
-        )
+            : cachedShell(request).then((cached) => cached ?? response);
+        })
         .catch(() => cachedShell(request)),
     );
     return;
@@ -103,7 +112,7 @@ function cachedShell(request) {
 
 async function fetchAndCache(request, cacheName) {
   const response = await fetch(request);
-  if (response.ok && response.type === "basic") {
+  if (response.ok && response.status !== 402 && response.type === "basic") {
     const cache = await caches.open(cacheName);
     cache.put(request, response.clone()).catch(() => {});
   }

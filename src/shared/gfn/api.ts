@@ -79,6 +79,13 @@ export interface OpenNowApi {
   cancelDeviceLogin(input: AuthDeviceLoginAttemptRequest): Promise<void>;
   logout(): Promise<void>;
   logoutAll(): Promise<void>;
+  /**
+   * サイトのパスワードロックの状態。`required` が false（パスワード未設定）なら
+   * ロックは存在せず、`authorized` も常に true。
+   */
+  getAccessStatus(): Promise<{ required: boolean; authorized: boolean }>;
+  /** 解除クッキーを破棄する（共有端末でロック画面に戻す）。 */
+  lockSiteAccess(): Promise<void>;
   getSavedAccounts(): Promise<SavedAccount[]>;
   switchAccount(userId: string): Promise<AuthSession>;
   removeAccount(userId: string): Promise<void>;

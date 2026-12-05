@@ -43,6 +43,8 @@ GitHub で Fork してから自分の Fork をデプロイするのがおすす�
 | `NPM_CONFIG_PRODUCTION` | `false` | **必須の回避策。** `NODE_ENV=production` があると npm が devDependencies をスキップし、`npm run build`(tsc + vite)が失敗する |
 | `NIXPACKS_NODE_VERSION` | `22` | README は Node 22+ 必須。package.json に engines 指定がないため明示する |
 | `SESSION_SECRET` | 32 文字以上のランダム文字列 | 生成例: `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`。全インスタンスで同一値にする。変更すると全員ログアウト |
+| `OPENNOW_ACCESS_PASSWORD` | (任意) 共有用パスワード | 設定するとサイト全体がサイト内パスワード画面の背後に入る(未設定なら従来どおり誰でも開ける)。画面はサーバーが返す専用 HTML で、ブラウザの Basic 認証ダイアログは使わない |
+| `OPENNOW_ACCESS_SESSION_TTL_SECONDS` | (任意) `2592000` | パスワード解除を保持する秒数(既定 30 日) |
 | `OPENNOW_ORIGIN` | `https://<Railwayのドメイン>` | **手順 4 の後に**正確な公開オリジンを入れる。WebSocket の Origin 検証に使われ、不一致だとシグナリング接続が拒否される |
 | `PORT` | (設定しない) | Railway が自動注入し、アプリは `process.env.PORT` を読む |
 | `NUMES_API_KEY` | `sk-...`(任意) | AI プレイヤーを使う場合のみ。**サーバー専用**で、ブラウザには一切送られない |

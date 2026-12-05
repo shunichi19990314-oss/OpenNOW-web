@@ -5,7 +5,17 @@ import express from "express";
 import { registerApi } from "./api";
 import { attachSignalingBridge } from "./signalingBridge";
 import { cacheManager } from "./services/cacheManager";
-import { privateAccessMiddleware } from "./privateAccess";
+import {
+  clearAccessCookie,
+  isPrivateAccessAuthorized,
+  isPrivateAccessEnabled,
+  issueAccessToken,
+  privateAccessMiddleware,
+  renderAccessGate,
+  sanitizeRedirectTarget,
+  setAccessCookie,
+  verifyAccessPassword,
+} from "./privateAccess";
 import { resolveKeepAliveConfig, startKeepAlive } from "./keepAlive";
 import { cookieSessionMiddleware } from "./sessionStore";
 
@@ -14,6 +24,124 @@ const server = createServer(app);
 const port = Number(process.env.PORT ?? 3000);
 
 app.disable("x-powered-by");
+
+// The password gate's own routes are registered before the JSON body parser
+// and before the CSRF marker check below on purpose: the gate screen is a plain
+// HTML form (no JavaScript bundle is loaded yet), and a browser form post cannot
+// set the marker header. They are themselves gated by
+// `isPrivateAccessAuthorized`, so registering them publicly leaks nothing.
+//
+// Throttling is per client address: five failures per ten minutes, after which
+// the submitted password is refused without being compared. It is not a
+// defence against a distributed attack, but it does stop a person (or a script
+// on one machine) from walking a short password list.
+const ACCESS_UNLOCK_WINDOW_MS = 10 * 60 * 1000;
+const ACCESS_UNLOCK_MAX_FAILURES = 5;
+const accessUnlockFailures = new Map<string, { count: number; resetAt: number }>();
+
+function resolveClientAddress(request: express.Request): string {
+  const forwarded = request.header("x-forwarded-for");
+  if (forwarded) {
+    const first = forwarded.split(",")[0]?.trim();
+    if (first) return first;
+  }
+  return request.socket.remoteAddress ?? "unknown";
+}
+
+function isUnlockThrottled(address: string, now: number): boolean {
+  const entry = accessUnlockFailures.get(address);
+  if (!entry) return false;
+  if (entry.resetAt <= now) {
+    accessUnlockFailures.delete(address);
+    return false;
+  }
+  return entry.count >= ACCESS_UNLOCK_MAX_FAILURES;
+}
+
+function recordUnlockFailure(address: string, now: number): void {
+  const entry = accessUnlockFailures.get(address);
+  if (!entry || entry.resetAt <= now) {
+    accessUnlockFailures.set(address, { count: 1, resetAt: now + ACCESS_UNLOCK_WINDOW_MS });
+    return;
+  }
+  entry.count += 1;
+}
+
+function formatRetryAfter(now: number): string {
+  const entry = [...accessUnlockFailures.values()].find((candidate) => candidate.resetAt > now);
+  const seconds = entry ? Math.max(30, Math.ceil((entry.resetAt - now) / 1000)) : 600;
+  return String(seconds);
+}
+
+app.get("/api/access/status", (request, response) => {
+  response.setHeader("Cache-Control", "no-store");
+  response.json({
+    required: isPrivateAccessEnabled(),
+    authorized: isPrivateAccessAuthorized(request),
+  });
+});
+
+app.post(
+  "/api/access/unlock",
+  express.urlencoded({ extended: false, limit: "8kb" }),
+  express.json({ limit: "8kb" }),
+  (request, response) => {
+    const body = (request.body ?? {}) as { password?: unknown; next?: unknown };
+    const password = typeof body.password === "string" ? body.password : "";
+    const next = sanitizeRedirectTarget(body.next);
+    const wantsHtml = (request.headers.accept ?? "").includes("text/html");
+    const now = Date.now();
+    const address = resolveClientAddress(request);
+
+    const fail = (status: number, message: string, retryAfter?: number): void => {
+      response.setHeader("Cache-Control", "no-store");
+      if (retryAfter !== undefined) response.setHeader("Retry-After", String(retryAfter));
+      if (wantsHtml) {
+        response.status(status).type("html").send(renderAccessGate({ error: message, next }));
+        return;
+      }
+      response.status(status).json({ error: message });
+    };
+
+    if (!isPrivateAccessEnabled()) {
+      response.setHeader("Cache-Control", "no-store");
+      if (wantsHtml) {
+        response.redirect(303, next);
+        return;
+      }
+      response.json({ ok: true });
+      return;
+    }
+
+    if (isUnlockThrottled(address, now)) {
+      fail(429, "試行回数が多すぎます。しばらく待ってからもう一度お試しください。", Number(formatRetryAfter(now)));
+      return;
+    }
+
+    if (!verifyAccessPassword(password)) {
+      recordUnlockFailure(address, now);
+      fail(401, "パスワードが正しくありません。");
+      return;
+    }
+
+    accessUnlockFailures.delete(address);
+    setAccessCookie(response, issueAccessToken(now));
+    response.setHeader("Cache-Control", "no-store");
+    if (wantsHtml) {
+      // 303 so a reload of the redirected URL does not resubmit the form.
+      response.redirect(303, next);
+      return;
+    }
+    response.json({ ok: true });
+  },
+);
+
+app.post("/api/access/lock", (_request, response) => {
+  clearAccessCookie(response);
+  response.setHeader("Cache-Control", "no-store");
+  response.status(204).end();
+});
+
 app.use(express.json({ limit: "1mb" }));
 app.use(privateAccessMiddleware);
 app.use("/api", cookieSessionMiddleware);

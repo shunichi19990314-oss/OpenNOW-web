@@ -1,5 +1,5 @@
 import type { ActiveSessionInfo, AuthUser, SavedAccount, SubscriptionInfo } from "@shared/gfn";
-import { House, Library, Settings, User, Timer, HardDrive, X, PlayCircle, Square, ChevronDown, Check, Plus, Store as StoreIcon } from "lucide-react";
+import { House, Library, Settings, User, Timer, HardDrive, X, PlayCircle, Square, ChevronDown, Check, Plus, Store as StoreIcon, Lock } from "lucide-react";
 import { useEffect, useRef, useState, type JSX, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "../i18n";
@@ -23,6 +23,11 @@ interface NavbarProps {
   onRemoveAccount: (userId: string) => void;
   onAddAccount: () => void;
   onLogoutAll: () => void;
+  /**
+   * サイトのパスワードロックをかけ直す。パスワードが設定されている環境でのみ
+   * 渡される（共有端末で「閉じる」代わりに使う）。
+   */
+  onLockSite?: () => void;
   controllerMode?: boolean;
   /**
    * The desktop shell navigates from the vertical rail, so the header only
@@ -60,6 +65,7 @@ export function Navbar({
   onRemoveAccount,
   onAddAccount,
   onLogoutAll,
+  onLockSite,
   controllerMode = false,
   railNavigation = false,
   pageTitle,
@@ -537,6 +543,20 @@ export function Navbar({
                   >
                     {t("auth.accounts.signOutAllAccounts")}
                   </button>
+                  {onLockSite && (
+                    <button
+                      type="button"
+                      className="navbar-account-lock"
+                      role="menuitem"
+                      onClick={() => {
+                        setAccountDropdownOpen(false);
+                        onLockSite();
+                      }}
+                    >
+                      <Lock size={14} />
+                      <span>{t("access.lockNow")}</span>
+                    </button>
+                  )}
                 </div>
               )}
             </div>

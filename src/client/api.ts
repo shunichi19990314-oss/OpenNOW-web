@@ -411,6 +411,9 @@ const bridge: OpenNowApi = {
   cancelDeviceLogin: (input) => api("/api/auth/qr/cancel", { method: "POST", body: JSON.stringify(input) }),
   logout: () => api("/api/logout", { method: "POST" }),
   logoutAll: () => api("/api/logout", { method: "POST" }),
+  getAccessStatus: () => api<{ required: boolean; authorized: boolean }>("/api/access/status")
+    .catch(() => ({ required: false, authorized: true })),
+  lockSiteAccess: async () => api("/api/access/lock", { method: "POST" }),
   getSavedAccounts: async () => {
     const result = await api<{ session: BrowserSession | null }>("/api/session");
     return result.session ? [{
