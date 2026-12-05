@@ -155,6 +155,7 @@ describe("interaction mode", () => {
       gamepad: false,
       hidePointer: false,
       pointerLock: true,
+      autoPointerLock: true,
     });
   });
 
@@ -168,6 +169,8 @@ describe("interaction mode", () => {
     // Pointer lock has no meaning for a finger and both iPadOS and Android
     // refuse it, so tablet mode must not ask.
     expect(tablet.pointerLock).toBe(false);
+    // Nothing implicit either, or the mode is only half respected.
+    expect(tablet.autoPointerLock).toBe(false);
   });
 
   it("adds the touch affordances to hybrid without taking the mouse away", () => {
@@ -185,6 +188,18 @@ describe("interaction mode", () => {
     // A touch-screen laptop that has not asked for an on-screen gamepad should
     // not get sticks over its keyboard play.
     expect(hybrid.gamepad).toBe(false);
+  });
+
+  it("never captures the pointer implicitly in タブレットパソコン mode", () => {
+    // The reported bug: タブレットパソコン モードでマウスを操作していないのに、
+    // タブを切り替えるだけでゲーム内マウス(相対マウス)モードになった。The lock
+    // is still *allowed* there — the machine has a mouse — but it has to come
+    // from a real gesture (a click on the stream, or the sidebar toggle).
+    const hybrid = resolveInteractionCapabilities("hybrid");
+    expect(hybrid.pointerLock).toBe(true);
+    expect(hybrid.autoPointerLock).toBe(false);
+    expect(resolveInteractionCapabilities("desktop").autoPointerLock).toBe(true);
+    expect(resolveInteractionCapabilities("tablet").autoPointerLock).toBe(false);
   });
 
   it("keeps hybrid strictly between the other two", () => {

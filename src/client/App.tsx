@@ -2430,6 +2430,10 @@ export function App(): JSX.Element {
         nativeCursorOverlay: settings.nativeCursorOverlay || interaction.hidePointer,
         hideStreamPointer: interaction.hidePointer,
         pointerLockEnabled: interaction.pointerLock,
+        // タブレットパソコン keeps the mouse path but must never capture the
+        // pointer on its own — a bare tab switch used to put the session into
+        // relative-mouse mode with no mouse use at all.
+        autoPointerLockEnabled: interaction.autoPointerLock,
         adaptiveBitrate: settings.adaptiveBitrate,
         mouseSensitivity: settings.mouseSensitivity,
         mouseAcceleration: settings.mouseAcceleration,

@@ -37,6 +37,11 @@ import {
   restampProtocolV3OuterTimestamp,
 } from "./inputProtocol";
 import { FULLSCREEN_KEYBOARD_LOCK_CODES } from "./keyboardLock";
+import {
+  mayAutoAcquirePointerLock,
+  wasPointerLockTakenByFocusChange,
+  type PointerLockTrigger,
+} from "../../lib/pointerLockPolicy";
 import { GfnCursorOverlayController } from "./cursorChannel";
 import {
   buildClipboardControlMessage,
@@ -206,6 +211,17 @@ interface ClientOptions {
    * relative motion to capture and the browser refuses the request anyway.
    */
   pointerLockEnabled?: boolean;
+  /**
+   * Whether pointer lock may be taken *without an explicit mouse gesture*
+   * (window focus, the pointer entering the stream, stream start).
+   *
+   * `false` for `hybrid` (タブレットパソコン): the lock is still allowed on a
+   * click or an explicit toggle, but never implicitly — a tablet PC that is
+   * being used by touch must not switch into relative-mouse mode just because
+   * the visitor came back to the tab. Defaults to `true` so a caller that does
+   * not pass it keeps the desktop behaviour.
+   */
+  autoPointerLockEnabled?: boolean;
   /** Adapt the bitrate ceiling at runtime from measured RTT and packet loss (default true). */
   adaptiveBitrate?: boolean;
   /** Mouse sensitivity multiplier (1.0 = default) */
@@ -855,6 +871,17 @@ export class GfnWebRtcClient {
       window.clearTimeout(this.syntheticEscapeSuppressionTimer);
       this.syntheticEscapeSuppressionTimer = null;
     }
+  }
+
+  /**
+   * Non-consuming read of the suppression flag.
+   *
+   * `onPointerLockChange` needs to know *why* the lock went away before the
+   * normal release path consumes the flag; peeking keeps that decision and the
+   * later consumption independent.
+   */
+  private isSyntheticEscapeSuppressed(): boolean {
+    return this.suppressNextSyntheticEscape;
   }
 
   private consumeSyntheticEscapeSuppression(): boolean {
@@ -3131,14 +3158,19 @@ export class GfnWebRtcClient {
   }
 
   private async attemptAutoPointerLock(ensureFullscreen = true): Promise<void> {
-    // A finger has no relative motion to capture, and both iPadOS Safari and
-    // Android Chrome refuse the request — the old code then logged the failure
-    // and ran the fullscreen/fallback path twice before giving up. Skipping is
-    // not a degradation: touch input arrives as absolute coordinates from the
-    // on-screen overlay. Checked here rather than at the two call sites so a
-    // future caller cannot reintroduce the noise.
-    if (!this.shouldAttemptPointerLockForMode()) {
-      this.log("Pointer lock skipped: interaction mode does not use a mouse pointer");
+    // Two separate reasons to refuse, both checked here rather than at each
+    // call site so a future caller cannot reintroduce the noise:
+    //
+    //  - tablet: a finger has no relative motion to capture, and both iPadOS
+    //    Safari and Android Chrome refuse the request — the old code then
+    //    logged the failure and ran the fullscreen/fallback path twice before
+    //    giving up. Nothing is lost: touch input arrives as absolute
+    //    coordinates from the on-screen overlay.
+    //  - hybrid (タブレットパソコン): allowed, but only on an explicit gesture.
+    //    Capturing implicitly here is what turned the session into relative
+    //    mouse mode after a bare tab switch.
+    if (!this.shouldAutoAttemptPointerLock()) {
+      this.log("Auto pointer lock skipped: interaction mode waits for an explicit mouse gesture");
       return;
     }
     if (this.autoPointerLockInProgress) return;
@@ -3179,6 +3211,19 @@ export class GfnWebRtcClient {
    */
   private shouldAttemptPointerLockForMode(): boolean {
     return this.options.pointerLockEnabled !== false;
+  }
+
+  /**
+   * Whether an *implicit* trigger may capture the pointer.
+   *
+   * `attemptAutoPointerLock` is the implicit path (stream start, and the
+   * restore after a focus interruption). An explicit request — a click, the
+   * sidebar toggle, the shortcut — goes straight to
+   * `requestPointerLockWithOptionalFullscreen` and is unaffected.
+   */
+  private shouldAutoAttemptPointerLock(): boolean {
+    if (!this.shouldAttemptPointerLockForMode()) return false;
+    return this.options.autoPointerLockEnabled !== false;
   }
 
   private shouldSendSyntheticEscapeOnPointerLockLoss(): boolean {
@@ -3489,6 +3534,10 @@ export class GfnWebRtcClient {
     let lastAbsY: number | null = null;
     // Prevent repeated auto-lock attempts within the same focus session.
     let autoLockPending = false;
+    // True when the browser dropped pointer lock because focus/visibility went
+    // away. Only in that case may the next `window:focus` restore the capture;
+    // a lock the visitor released (Escape, sidebar, shortcut) stays released.
+    let pointerLockLostToFocusChange = false;
 
     // Track an approximate server-side absolute pointer position (in server
     // pixels — the remote stream's resolution) so we can align the server cursor
@@ -3505,7 +3554,7 @@ export class GfnWebRtcClient {
       mouseInStreamView = true;
       lastAbsX = null;
       lastAbsY = null;
-      tryAutoLock();
+      tryAutoLock("pointer-entry");
     };
 
     const onPointerLockTargetMouseLeave = (): void => {
@@ -3767,16 +3816,34 @@ export class GfnWebRtcClient {
       }
     };
 
-    const tryAutoLock = (): void => {
+    const tryAutoLock = (trigger: PointerLockTrigger): void => {
       try {
         if (document?.body?.dataset?.sidebarOpen === "1") {
           return;
         }
       } catch {}
 
+      // Two gates, in this order:
+      //
+      //  1. the interaction mode — タブレットパソコン allows a lock only on an
+      //     explicit gesture, so no implicit trigger may proceed at all;
+      //  2. the trigger — `focus` is not a capture gesture, so coming back to
+      //     the tab must not turn the session into relative-mouse mode unless
+      //     the browser took the lock away from a session that had it.
+      if (!this.shouldAutoAttemptPointerLock()) {
+        return;
+      }
+      if (!mayAutoAcquirePointerLock(trigger, { resumeAfterFocusChange: pointerLockLostToFocusChange })) {
+        return;
+      }
+
       if (autoLockPending || isPointerLockActive() || !mouseInStreamView || !this.inputReady) {
         return;
       }
+      // Consumed only once an attempt is actually made, so a guard that fires
+      // first (still locked, pointer outside the stream, input not ready) does
+      // not throw away the one chance to restore the capture.
+      pointerLockLostToFocusChange = false;
       autoLockPending = true;
 
       // Align server cursor to current HW cursor (if we have an entry position)
@@ -4466,11 +4533,17 @@ export class GfnWebRtcClient {
 
     const onClick = () => {
       focusPointerLockTarget();
-      void this.requestPointerLockWithOptionalFullscreen(pointerLockTarget, this.shouldAutoFullscreen()).catch(
-        (err: DOMException) => {
-          this.log(`Pointer lock request failed: ${err.name}: ${err.message}`);
-        },
-      );
+      // A click is an explicit gesture, so it may capture even in a mode that
+      // refuses *implicit* capture (タブレットパソコン). Tablet mode still has to
+      // be honoured: a finger cannot drive a relative pointer and the browser
+      // refuses the request, so `pointerLockEnabled` gates it here.
+      if (mayAutoAcquirePointerLock("click") && this.shouldAttemptPointerLockForMode()) {
+        void this.requestPointerLockWithOptionalFullscreen(pointerLockTarget, this.shouldAutoFullscreen()).catch(
+          (err: DOMException) => {
+            this.log(`Pointer lock request failed: ${err.name}: ${err.message}`);
+          },
+        );
+      }
       videoElement.focus();
     };
 
@@ -4509,6 +4582,8 @@ export class GfnWebRtcClient {
     const onPointerLockChange = () => {
       if (isPointerLockActive()) {
         this.cursorOverlay?.setPointerLocked(true);
+        // A lock is held again, so there is nothing to restore on the next focus.
+        pointerLockLostToFocusChange = false;
         // Pointer lock gained — cancel any pending synthetic Escape.
         // Reset absolute position tracking since we switch to relative movement.
         lastAbsX = null;
@@ -4537,6 +4612,16 @@ export class GfnWebRtcClient {
 
       const suppressEscapeFullscreenGrace = this.suppressNextSyntheticEscape;
       this.cursorOverlay?.setPointerLocked(false);
+
+      // Was this the browser taking the lock away (tab switch, window blur,
+      // minimising) or the app/visitor giving it up (Escape, sidebar, shortcut)?
+      // Only the former may be restored by the next `window:focus`; otherwise a
+      // deliberate release would be silently undone the moment the visitor came
+      // back to the tab.
+      pointerLockLostToFocusChange = wasPointerLockTakenByFocusChange({
+        hidden: document.visibilityState !== "visible",
+        unfocused: typeof document.hasFocus === "function" && !document.hasFocus(),
+      }) && !this.isSyntheticEscapeSuppressed();
 
       // Pointer lock was lost — reset mirror state so tracking resumes from the
       // current cursor position rather than from a stale last-known position.
@@ -4645,8 +4730,11 @@ export class GfnWebRtcClient {
       lastAbsY = null;
       focusPointerLockTarget();
       void this.refreshClipboardAvailability();
-      // Auto-lock: acquire pointer lock when the user switches back to the app.
-      tryAutoLock();
+      // Restore a capture that a focus/visibility interruption took away — and
+      // nothing more. Switching tabs must not, by itself, put the session into
+      // relative-mouse mode (タブレットパソコン モードでマウスを動かしていないのに
+      // ゲーム内マウスになる、という報告の原因).
+      tryAutoLock("focus");
     };
 
     // Release any prior Keyboard API lock when leaving fullscreen (e.g. other UI may have locked keys).
@@ -4744,7 +4832,7 @@ export class GfnWebRtcClient {
       pendingEntryAbsY = clientY - rect.top;
       lastAbsX = null;
       lastAbsY = null;
-      tryAutoLock();
+      tryAutoLock("pointer-entry");
     };
 
     // Fallback: some environments may not produce pointerover relatedTarget=null
@@ -4766,7 +4854,7 @@ export class GfnWebRtcClient {
       mouseInStreamView = true;
       lastAbsX = null;
       lastAbsY = null;
-      tryAutoLock();
+      tryAutoLock("pointer-move");
       // remove this listener after first use
       document.removeEventListener("mousemove", onFirstMouseMoveIntoWindow as EventListener, true);
       if (typeof PointerEvent !== "undefined") {
