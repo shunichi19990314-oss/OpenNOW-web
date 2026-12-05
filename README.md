@@ -51,6 +51,29 @@ npm start
 
 Put the Node server behind a reverse proxy that provides HTTPS and forwards WebSocket upgrades for `/api/signaling`. Browser streaming and microphone access should be served over HTTPS in production.
 
+### Password-protecting the site
+
+Set `OPENNOW_ACCESS_PASSWORD` and the whole site sits behind an in-app password
+screen (not the browser's Basic auth dialog): the server answers with its own
+HTML form, and a correct password sets a signed `HttpOnly` cookie.
+
+```bash
+OPENNOW_ACCESS_PASSWORD='the password you want to share' npm start
+```
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `OPENNOW_ACCESS_PASSWORD` | *(unset = no lock)* | Password asked for on first visit |
+| `OPENNOW_ACCESS_SESSION_TTL_SECONDS` | `2592000` (30 days) | How long one unlock lasts on a device |
+
+Notes:
+
+- Sharing the password with family/friends is the intended use. If you need real multi-user authentication, this is not it.
+- Changing the password invalidates every already-unlocked device immediately.
+- The unlock screen supports `path`-relative returns only, is rate-limited (5 failed attempts per 10 minutes per client address), and never caches itself, so a shared browser profile cannot be walked back into the app.
+- The in-app account menu gets a 「サイトをロック」 item while the lock is on, so a shared device can be re-locked without closing the browser.
+- `SESSION_SECRET` (when set) is mixed into the cookie signature; without it the key is derived from the password.
+
 Important deployment notes:
 
 - Use the same strong `SESSION_SECRET` on every server instance. Sticky sessions and a shared session database are not required.

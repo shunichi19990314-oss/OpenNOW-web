@@ -59,3 +59,11 @@ services:
       # e.g. https://opennow-web-xxxx.onrender.com (no trailing slash).
       - key: OPENNOW_ORIGIN
         sync: false
+      # Optional: put the whole site behind an in-app password screen. Leave it
+      # unset to keep the site public; set it here (dashboard) rather than in
+      # this file, since this file is committed.
+      - key: OPENNOW_ACCESS_PASSWORD
+        sync: false
+      # Optional: how long one unlock lasts on a device (seconds, default 30d).
+      - key: OPENNOW_ACCESS_SESSION_TTL_SECONDS
+        sync: false

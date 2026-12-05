@@ -579,6 +579,11 @@ export function App(): JSX.Element {
   const pendingSessionReleasesRef = useRef<PendingSessionRelease[]>(loadPendingSessionReleases());
   /** Session ids whose DELETE already succeeded — never re-enqueue those. */
   const stoppedSessionIdsRef = useRef<Set<string>>(new Set());
+  /**
+   * サイトのパスワードロックが有効か。有効ならアカウントメニューに
+   * 「今すぐロック」を出す（共有端末でタブを閉じる代わり）。
+   */
+  const [siteAccessLocked, setSiteAccessLocked] = useState(false);
   const runtimeSnapshotRef = useRef<RuntimeSnapshot | null>(loadRuntimeSnapshot());
   /** Joins concurrent claim/resume calls for the same Cloud session id (single CloudMatch RESUME + signaling). */
   const claimResumePromisesRef = useRef<Map<string, Promise<void>>>(new Map());
@@ -4071,6 +4076,31 @@ export function App(): JSX.Element {
     void catalogOpsRef.current.loadSessionRuntimeData(authSession);
   }, [authSession]);
 
+  useEffect(() => {
+    if (!authSession) return;
+    let cancelled = false;
+    void window.openNow.getAccessStatus().then((status) => {
+      if (!cancelled) setSiteAccessLocked(status.required);
+    }).catch(() => {
+      if (!cancelled) setSiteAccessLocked(false);
+    });
+    return () => { cancelled = true; };
+  }, [authSession]);
+
+  /**
+   * 解除クッキーを捨ててパスワード画面に戻す。以降のリクエストはサーバーの
+   * ゲートで 401 になるので、そのままリロードしてロック画面を出し直す。
+   */
+  const handleLockSite = useCallback((): void => {
+    void window.openNow.lockSiteAccess()
+      .catch((error) => console.warn("Failed to lock site access:", error))
+      .finally(() => {
+        // `replace` で戻るボタンの履歴を残さない（ロック画面からアプリの
+        // キャッシュに戻れてしまわないように）。
+        window.location.replace("/");
+      });
+  }, []);
+
   const activeSessionGameTitle = useMemo(() => {
     if (!navbarActiveSession) return null;
     const mappedTitle = gameTitleByAppId.get(navbarActiveSession.appId);
@@ -4612,6 +4642,7 @@ export function App(): JSX.Element {
         }}
         onAddAccount={handleAddAccount}
         onLogoutAll={handleLogout}
+        onLockSite={siteAccessLocked ? handleLockSite : undefined}
         controllerMode={effectiveControllerMode}
       />
 
