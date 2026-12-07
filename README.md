@@ -105,3 +105,11 @@ npm run test:load
 Set `LOAD_TEST_REQUESTS`, `LOAD_TEST_CONCURRENCY`, or `LOAD_TEST_URL` to change its scope.
 
 Full login, queue, and gameplay validation requires a real NVIDIA/GeForce NOW account. The unauthenticated provider discovery and QR-device authorization start/cancel flow can be tested without entering credentials.
+
+## Credits
+
+This project is based on [OpenNOW](https://github.com/OpenCloudGaming/OpenNOW) by the OpenCloudGaming community, used under the MIT License. The catalog, CloudMatch, signaling, input, and WebRTC protocol work — and the original renderer UI — come from that upstream project.
+
+## Disclaimer
+
+OpenNOW Web is an unofficial community project. It is not affiliated with, endorsed by, or sponsored by NVIDIA Corporation. "GeForce NOW" and "NVIDIA" are trademarks of NVIDIA Corporation. Use this software in compliance with NVIDIA's GeForce NOW terms of service and the terms of your own subscription.
