@@ -530,9 +530,24 @@ export function mungeAnswerSdp(sdp: string, maxBitrateKbps: number): string {
   return result.join(lineEnding);
 }
 
+/**
+ * Redact an SDP line that carries credentials before it is written to logs.
+ * ICE ufrag/pwd and the DTLS fingerprint must never appear in log output or
+ * in exported diagnostics.
+ */
+export function redactSdpLineForLog(line: string): string {
+  if (line.startsWith("a=ice-ufrag:") || line.startsWith("a=ice-pwd:")) {
+    return `${line.slice(0, line.indexOf(":") + 1)}[redacted]`;
+  }
+  if (line.startsWith("a=fingerprint:")) {
+    return "a=fingerprint:[redacted]";
+  }
+  return line;
+}
+
 export function buildNvstSdp(params: NvstParams): string {
   console.log(`[SDP] buildNvstSdp: ${params.width}x${params.height}@${params.fps}fps, codec=${params.codec}, colorQuality=${params.colorQuality}, maxBitrate=${params.maxBitrateKbps}kbps`);
-  console.log(`[SDP] buildNvstSdp: ICE ufrag=${params.credentials.ufrag}, pwd=${params.credentials.pwd.slice(0, 8)}..., fingerprint=${params.credentials.fingerprint.slice(0, 20)}...`);
+  console.log(`[SDP] buildNvstSdp: ICE credentials applied (ufrag/pwd/fingerprint never logged)`);
   const maxBitrate = Math.max(OFFICIAL_MIN_BITRATE_KBPS, Math.floor(params.maxBitrateKbps));
   const startupBitrate = Math.max(OFFICIAL_MIN_BITRATE_KBPS, Math.round(maxBitrate / 4));
   const isHighFps = params.fps >= 90;

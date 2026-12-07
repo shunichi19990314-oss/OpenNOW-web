@@ -46,6 +46,17 @@ const SENSITIVE_PATTERNS = [
   { pattern: /code["']?\s*[:=]\s*["']?[a-zA-Z0-9_\-]{20,}/gi, replacement: 'code: [Redacted for privacy]' },
   // Peer names/IDs in signaling
   { pattern: /peer[_-]?name["']?\s*[:=]\s*["']?peer-\d+/gi, replacement: 'peer_name: [Redacted for privacy]' },
+  // SDP ICE credentials (a=ice-ufrag / a=ice-pwd lines inside logged SDP)
+  { pattern: /a=ice-ufrag:[^\s\\]+/g, replacement: 'a=ice-ufrag:[Redacted for privacy]' },
+  { pattern: /a=ice-pwd:[^\s\\]+/g, replacement: 'a=ice-pwd:[Redacted for privacy]' },
+  // DTLS fingerprint in SDP
+  { pattern: /a=fingerprint:\S+\s+[0-9A-Fa-f:]+/g, replacement: 'a=fingerprint:[Redacted for privacy]' },
+  // ICE credentials in JSON / key-value form (signaling payloads, log lines)
+  { pattern: /"?ice[-_]?ufrag"?\s*[:=]\s*"?[^\s"',}\[]+/gi, replacement: 'ice-ufrag: [Redacted for privacy]' },
+  { pattern: /"?ice[-_]?pwd"?\s*[:=]\s*"?[^\s"',}\[]+/gi, replacement: 'ice-pwd: [Redacted for privacy]' },
+  { pattern: /"?usernameFragment"?\s*[:=]\s*"?[^\s"',}\[]+/gi, replacement: 'usernameFragment: [Redacted for privacy]' },
+  { pattern: /\bufrag\s*[:=]\s*[^\s,;\[]+/gi, replacement: 'ufrag=[Redacted for privacy]' },
+  { pattern: /\bpwd\s*[:=]\s*[^\s,;\[]+/gi, replacement: 'pwd=[Redacted for privacy]' },
 ];
 
 /**

@@ -59,6 +59,7 @@ import {
   fixServerIp,
   mungeAnswerSdp,
   preferCodec,
+  redactSdpLineForLog,
   rewriteIceCandidateEndpoint,
   rewriteH265LevelIdByProfile,
   rewriteH265TierFlag,
@@ -5159,7 +5160,7 @@ export class GfnWebRtcClient {
     // Log full offer SDP for ICE debugging
     this.log(`=== FULL OFFER SDP START ===`);
     for (const line of offerSdp.split(/\r?\n/)) {
-      this.log(`  SDP> ${line}`);
+      this.log(`  SDP> ${redactSdpLineForLog(line)}`);
     }
     this.log(`=== FULL OFFER SDP END ===`);
 
@@ -5467,7 +5468,7 @@ export class GfnWebRtcClient {
     }
 
     const credentials = extractIceCredentials(finalSdp);
-    this.log(`Extracted ICE credentials: ufrag=${credentials.ufrag}, pwd=${credentials.pwd.slice(0, 8)}...`);
+    this.log(`Extracted ICE credentials from local SDP (values redacted)`);
     const { width, height } = parseResolution(settings.resolution);
 
     const nvstSdp = buildNvstSdp({
