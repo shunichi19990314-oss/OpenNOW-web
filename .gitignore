@@ -8,4 +8,3 @@ dist-server/
 npm-debug.log*
 .arena-ref/
 
-api/index.js
