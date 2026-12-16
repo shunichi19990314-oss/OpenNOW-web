@@ -219,7 +219,10 @@ app.use((request, _response, next) => {
 registerApi(app);
 attachSignalingBridge(server);
 
-if (process.env.NODE_ENV === "production") {
+const isVercel = Boolean(process.env.VERCEL);
+if (isVercel) {
+  // Vercel serves the built frontend itself; this process only handles /api.
+} else if (process.env.NODE_ENV === "production") {
   const staticDir = resolve("dist");
   app.use(express.static(staticDir, { index: false, maxAge: "1h" }));
   app.get("/{*path}", (_request, response) => response.sendFile(resolve(staticDir, "index.html")));
@@ -250,9 +253,12 @@ process.on("uncaughtException", (error) => {
 });
 
 await cacheManager.initialize();
-server.listen(port, "0.0.0.0", () => {
-  console.log(`OpenNOW Web is running at http://localhost:${port}`);
-});
+if (!isVercel) {
+  server.listen(port, "0.0.0.0", () => {
+    console.log(`OpenNOW Web is running at http://localhost:${port}`);
+  });
+  // Optional idle-sleep countermeasure for Render's free plan (KEEP_ALIVE=true).
+  startKeepAlive(resolveKeepAliveConfig());
+}
 
-// Optional idle-sleep countermeasure for Render's free plan (KEEP_ALIVE=true).
-startKeepAlive(resolveKeepAliveConfig());
+export default server;
