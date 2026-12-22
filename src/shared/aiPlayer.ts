@@ -28,6 +28,11 @@ export interface AiPlayerFrame {
   /** Pixel size after downscaling, for the prompt and for logging. */
   width: number;
   height: number;
+  /**
+   * Tiny grayscale signature (client-only, stripped before sending) used to
+   * skip re-sending a frame when the screen has not visibly changed.
+   */
+  signature?: number[];
 }
 
 /**
@@ -338,13 +343,19 @@ export const AI_PLAYER_MAX_ACTION_MS = 2_000;
 export const AI_PLAYER_MIN_ACTION_MS = 30;
 
 /** Frame capture bounds. Bigger images cost more tokens for no extra detail. */
-export const AI_PLAYER_FRAME_MAX_WIDTH = 960;
-export const AI_PLAYER_FRAME_MAX_HEIGHT = 540;
+export const AI_PLAYER_FRAME_MAX_WIDTH = 768;
+export const AI_PLAYER_FRAME_MAX_HEIGHT = 432;
 export const AI_PLAYER_FRAME_JPEG_QUALITY = 0.6;
 /** Hard cap on the encoded data URL, enforced on both sides. */
 export const AI_PLAYER_FRAME_MAX_BYTES = 1_500_000;
 
-/** Auto mode cadence, in milliseconds. */
-export const AI_PLAYER_AUTO_INTERVAL_MS = 1_500;
+/**
+ * Auto mode cadence, in milliseconds.
+ *
+ * Zero: the model's own latency already paces the loop, so a fixed extra
+ * wait only adds dead time between rounds (Freefall-style: act as soon as
+ * the decision lands). Failures still back off separately.
+ */
+export const AI_PLAYER_AUTO_INTERVAL_MS = 0;
 /** A repeated identical action this many times forces a different choice. */
 export const AI_PLAYER_REPEAT_LIMIT = 3;

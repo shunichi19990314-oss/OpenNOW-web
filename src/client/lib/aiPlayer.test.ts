@@ -644,7 +644,7 @@ describe("chat mode", () => {
       options: {
         mode: "chat",
         maxRounds: 1,
-        instruction: "決定を押して",
+        instruction: "決定ボタンを押して進めて",
         // Cast: the test double ignores the body type.
         post: post as unknown as AiPlayerPost,
         now: () => 0,
@@ -657,7 +657,7 @@ describe("chat mode", () => {
     });
     // Hits the chat route, not the auto one.
     expect(calls[0].path).toContain("/chat");
-    expect(String((calls[0].body as { message?: string }).message)).toBe("決定を押して");
+    expect(String((calls[0].body as { message?: string }).message)).toBe("決定ボタンを押して進めて");
     expect(replies.join(" ")).toContain("了解しました");
     expect(log.join(" ")).toContain("了解しました");
   });
@@ -690,5 +690,65 @@ describe("chat mode", () => {
     // Later rounds carry no instruction: repeating it would turn one request
     // into a permanent command.
     expect(messages.slice(1).every((message) => message === undefined)).toBe(true);
+  });
+});
+
+describe("freefall-style speedups", () => {
+  it("parses instant commands without a model", async () => {
+    const { parseInstantCommand } = await import("./aiPlayerLoop");
+    expect(parseInstantCommand("決定")).toEqual(["決定"]);
+    expect(parseInstantCommand("下を押して")).toEqual(["下"]);
+    expect(parseInstantCommand("上 上 決定")).toEqual(["上", "上", "決定"]);
+    expect(parseInstantCommand("メニューを開いて")).toBeNull();
+  });
+
+  it("executes an instant chat command without posting to the model", async () => {
+    const sent: number[] = [];
+    let posts = 0;
+    await runAiPlayerLoop({
+      sink: { send: (state) => { sent.push(state.buttons); return true; } },
+      buildObservation: () => OBSERVATION,
+      options: {
+        mode: "chat",
+        instruction: "決定を押して",
+        maxRounds: 1,
+        now: () => 0,
+        sleep: async () => {},
+        post: async () => { posts += 1; return { raw: "{}" }; },
+      },
+    });
+    expect(posts).toBe(0);
+    expect(sent).toContain(GAMEPAD_A);
+  });
+
+  it("does not re-send an unchanged frame", async () => {
+    const controller = new AbortController();
+    const framesSeen: unknown[] = [];
+    const signature = new Array(32 * 18).fill(100);
+    let rounds = 0;
+    await runAiPlayerLoop({
+      sink: { send: () => true },
+      buildObservation: ({ frame }) => ({ ...OBSERVATION, frame: frame ?? undefined }),
+      options: {
+        signal: controller.signal,
+        captureFrame: () => ({
+          dataUrl: "data:image/jpeg;base64,AAAA", width: 768, height: 432, signature,
+        }),
+        post: async (_path, body) => {
+          framesSeen.push((body as { observation: { frame?: unknown } }).observation.frame);
+          return { raw: '{"plan":"wait","actions":[]}' };
+        },
+        now: () => 0,
+        intervalMs: 0,
+        sleep: async () => {
+          rounds += 1;
+          if (rounds >= 2) controller.abort();
+        },
+      },
+    });
+    expect(framesSeen[0]).toBeDefined();
+    expect(framesSeen[1]).toBeUndefined();
+    // The client-only signature never reaches the wire.
+    expect(JSON.stringify(framesSeen[0])).not.toContain("signature");
   });
 });

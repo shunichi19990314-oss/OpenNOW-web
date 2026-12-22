@@ -58821,6 +58821,8 @@ function buildChatCompletionRequest(model, messages, options = {}) {
     if (reasoning) {
       if (options.reasoningEffort && options.reasoningEffort !== "low") {
         base.reasoning_effort = options.reasoningEffort;
+      } else if (!options.reasoningEffort && /luna/i.test(model)) {
+        base.reasoning_effort = "none";
       }
       return base;
     }
@@ -58856,7 +58858,7 @@ function buildRequestForMode(mode, model, observation, visionSupported, options 
       // Vision rounds get a bit more room because the model tends to reason
       // about the image before answering, and a truncated reply is invalid JSON.
       // Reasoning GPT models also spend part of this budget on hidden thinking.
-      maxTokens: frame ? 700 : options.providerId === "openai" ? 800 : 400,
+      maxTokens: frame ? 350 : options.providerId === "openai" ? 400 : 250,
       providerId: options.providerId,
       reasoningEffort: options.reasoningEffort
     }

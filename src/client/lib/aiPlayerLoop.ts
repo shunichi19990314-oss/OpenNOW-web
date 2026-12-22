@@ -26,7 +26,8 @@ import {
   type AiPlayerProviderId,
 } from "../../shared/aiPlayer";
 import { api } from "../api";
-import { buildActionSequence, type InjectedGamepadState } from "./aiPlayerActions";
+import { buildActionSequence, isKnownGamepadAction, type InjectedGamepadState } from "./aiPlayerActions";
+import { isFrameUnchanged } from "./aiPlayerCapture";
 import { parseAiPlayerDecision } from "../../shared/aiPlayerPrompt";
 import {
   enforceVariety,
@@ -74,6 +75,8 @@ export type AiPlayerLogCode =
   | "unknown_action"
   | "input_not_ready"
   | "frame_captured"
+  | "frame_unchanged"
+  | "instant_command"
   | "forced_variety"
   | "frame_rejected"
   | "timeout";
@@ -133,6 +136,10 @@ export interface AiPlayerLoopState {
   framesCaptured: number;
   /** Rounds where the provider refused the image and text-only was used. */
   framesDropped: number;
+  /** Rounds where the screen had not changed, so no frame was re-sent. */
+  framesSkipped: number;
+  /** Wall time of the last completed round, in milliseconds. */
+  lastRoundMs: number | null;
   /** Rounds where the fallback rotation replaced the model's choice. */
   varietyBreaks: number;
   /** Last reply addressed to the visitor (chat mode). */
@@ -148,6 +155,8 @@ const EMPTY_STATE: AiPlayerLoopState = {
   sentPresses: 0,
   framesCaptured: 0,
   framesDropped: 0,
+  framesSkipped: 0,
+  lastRoundMs: null,
   varietyBreaks: 0,
   lastReply: null,
 };
@@ -230,6 +239,24 @@ interface RoundRequestBody {
 }
 
 /**
+ * Parses a chat instruction that needs no model (Freefall-style instant
+ * commands): a bare action name, optionally with a polite suffix, or a
+ * short sequence separated by spaces/commas. Returns null for anything
+ * that should go to the model.
+ */
+export function parseInstantCommand(instruction: string): string[] | null {
+  const cleaned = instruction
+    .trim()
+    .toLowerCase()
+    .replace(/(を)?(押して|おして|して|ボタン|please)[。.!！]*$/u, "")
+    .trim();
+  if (!cleaned) return null;
+  const parts = cleaned.split(/[\s、,，/]+/u).filter(Boolean);
+  if (parts.length === 0 || parts.length > 8) return null;
+  return parts.every((part) => isKnownGamepadAction(part)) ? parts : null;
+}
+
+/**
  * One round: observe, decide, inject.
  *
  * Exported so it can be tested without timers or a stream.
@@ -267,6 +294,11 @@ export async function runAiPlayerRound(params: {
   // Chat routing is per instruction, not per mode: without a message there is
   // nothing to route to /api/ai/chat, so the round falls back to /decide.
   const isChat = typeof params.message === "string" && params.message.trim().length > 0;
+  // The change-detection signature is client-only; never ship it upstream.
+  if (params.observation.frame?.signature) {
+    const { signature: _signature, ...frame } = params.observation.frame;
+    params = { ...params, observation: { ...params.observation, frame } };
+  }
   const body: RoundRequestBody = isChat
     ? {
       observation: params.observation,
@@ -434,19 +466,34 @@ export async function runAiPlayerLoop(params: AiPlayerLoopParams): Promise<void>
   let frame: AiPlayerFrame | null = null;
   let instruction = options.instruction;
   let consecutiveFailures = 0;
+  let lastSentSignature: number[] | undefined;
   params.onState?.({ ...state });
 
   while (!options.signal?.aborted) {
+    const roundStartedAt = (options.now ?? Date.now)();
+    // Instant commands skip capture and the model entirely.
+    const instant = instruction ? parseInstantCommand(instruction) : null;
     // Capture per round, not per session: the whole point is to react to what
     // the screen shows *now*.
-    frame = options.captureFrame?.() ?? null;
+    frame = instant ? null : options.captureFrame?.() ?? null;
+    // Change gating: an unchanged screen is not re-sent; the model is told
+    // instead, which saves the image tokens and the upload time.
+    const unchanged = Boolean(
+      frame && !instruction && isFrameUnchanged(lastSentSignature, frame.signature),
+    );
+    if (frame && !unchanged) {
+      lastSentSignature = frame.signature;
+    }
     if (frame) {
       state.framesCaptured += 1;
+      if (unchanged) state.framesSkipped += 1;
       options.onRound?.(null, {
         atMs: (options.now ?? Date.now)(),
         level: "info",
-        message: `画面を取得しました (${frame.width}×${frame.height})`,
-        code: "frame_captured",
+        message: unchanged
+          ? "画面に変化がないため、画像の再送を省略しました"
+          : `画面を取得しました (${frame.width}×${frame.height})`,
+        code: unchanged ? "frame_unchanged" : "frame_captured",
       });
     }
 
@@ -455,8 +502,14 @@ export async function runAiPlayerLoop(params: AiPlayerLoopParams): Promise<void>
       lastPlan: state.lastPlan,
       lastActions: tracker.last,
       repeatCount: tracker.count,
-      frame,
+      frame: unchanged ? null : frame,
     });
+    if (unchanged) {
+      observation.signals = [
+        ...(observation.signals ?? []),
+        "画面は前回の画像から変化していません。前回の判断を踏まえて次の操作を選んでください。",
+      ];
+    }
     if (instruction) {
       observation.instruction = instruction;
     }
@@ -465,7 +518,29 @@ export async function runAiPlayerLoop(params: AiPlayerLoopParams): Promise<void>
     }
 
     const failure: { entry: AiPlayerLogEntry | null } = { entry: null };
-    const decision = await runAiPlayerRound({
+    let decision: AiPlayerDecision | null;
+    if (instant) {
+      decision = {
+        plan: "即時コマンド",
+        actions: instant.map((action) => ({ action, durationMs: 180 })),
+        reply: `${instant.join(", ")} を押しました`,
+      };
+      for (const step of buildActionSequence(decision.actions)) {
+        if (options.signal?.aborted) break;
+        const delivered = params.sink.send(step.state);
+        if (delivered && step.state.buttons !== 0) state.sentPresses += 1;
+        await sleep(step.durationMs);
+      }
+      params.sink.send(buildNeutral());
+      options.onRound?.(null, {
+        atMs: (options.now ?? Date.now)(),
+        level: "info",
+        message: `即時コマンド: ${instant.join(", ")}`,
+        code: "instant_command",
+        actions: instant,
+      });
+    } else {
+      decision = await runAiPlayerRound({
       observation,
       sink: params.sink,
       mode: options.mode ?? "auto",
@@ -484,8 +559,10 @@ export async function runAiPlayerLoop(params: AiPlayerLoopParams): Promise<void>
         if (entry.level !== "info") failure.entry = entry;
         if (entry.sentPress) state.sentPresses += 1;
         options.onRound?.(null, entry);
-      },
-    });
+        },
+      });
+    }
+    state.lastRoundMs = Math.max(0, (options.now ?? Date.now)() - roundStartedAt);
     // A chat instruction is consumed exactly once: repeating it every round
     // would turn one request into an endless command.
     instruction = undefined;
@@ -500,7 +577,7 @@ export async function runAiPlayerLoop(params: AiPlayerLoopParams): Promise<void>
       options.onRound?.(decision, {
         atMs: (options.now ?? Date.now)(),
         level: "info",
-        message: decision.reply ?? decision.plan ?? "ラウンド完了",
+        message: `${decision.reply ?? decision.plan ?? "ラウンド完了"}（${state.lastRoundMs ?? 0}ms）`,
       });
       state.lastError = null;
       state.lastErrorCode = undefined;

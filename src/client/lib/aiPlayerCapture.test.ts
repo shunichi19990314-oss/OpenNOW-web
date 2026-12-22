@@ -62,3 +62,17 @@ describe("frame budget", () => {
     expect(large).toBeGreaterThan(small);
   });
 });
+
+describe("change gating", () => {
+  it("treats identical signatures as unchanged and different ones as changed", async () => {
+    const { frameSignatureFromPixels, isFrameUnchanged } = await import("./aiPlayerCapture");
+    const dark = new Uint8ClampedArray(64 * 36 * 4).fill(0);
+    const bright = new Uint8ClampedArray(64 * 36 * 4).fill(255);
+    const a = frameSignatureFromPixels(dark, 64, 36);
+    const b = frameSignatureFromPixels(dark, 64, 36);
+    const c = frameSignatureFromPixels(bright, 64, 36);
+    expect(isFrameUnchanged(a, b)).toBe(true);
+    expect(isFrameUnchanged(a, c)).toBe(false);
+    expect(isFrameUnchanged(undefined, a)).toBe(false);
+  });
+});
