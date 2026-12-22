@@ -21,7 +21,16 @@ export interface ParseResult {
   problem?: string;
 }
 
-const ACTION_NAME_PATTERN = /^[a-z0-9_:+-]{1,32}$/i;
+/**
+ * Shape check for an action name the model replied with.
+ *
+ * Unicode letters/digits, not `[a-z0-9]`: the caller offers
+ * `AI_PLAYER_ACTION_NAMES`, which deliberately includes Japanese aliases
+ * (`決定`, `戻る`, `上` …) because the model answers in the player's language.
+ * An ASCII-only pattern rejected every one of them and the round then silently
+ * sent no input at all.
+ */
+const ACTION_NAME_PATTERN = /^[\p{L}\p{N}_:+-]{1,32}$/u;
 
 function extractJsonBlock(raw: string): unknown {
   const trimmed = raw.trim();
@@ -55,12 +64,19 @@ function normalizeAction(
       ? record.button
       : "";
   const action = rawName.trim().toLowerCase();
-  if (!ACTION_NAME_PATTERN.test(action)) return null;
 
   // Trust boundary: the model may only pick actions the caller offered. When
   // the caller offers nothing, fall back to accepting any syntactically valid
   // name (the browser maps it against the gamepad table and drops unknowns).
-  if (allowed.size > 0 && !allowed.has(action)) return null;
+  //
+  // The allowed-set check runs *before* the shape check: an action the caller
+  // itself advertised must never be rejected by a pattern that drifts out of
+  // sync with `AI_PLAYER_ACTION_NAMES`.
+  if (allowed.size > 0) {
+    if (!allowed.has(action)) return null;
+  } else if (!ACTION_NAME_PATTERN.test(action)) {
+    return null;
+  }
 
   const rawDuration = Number(record.durationMs ?? record.duration ?? record.ms);
   const durationMs = Number.isFinite(rawDuration) && rawDuration > 0
