@@ -259,6 +259,9 @@ export const AI_PLAYER_OPENAI_DEFAULT_MODEL = "gpt-5.4-mini";
  * an operator who pastes a key can try the feature without adding credits.
  */
 export const AI_PLAYER_SUGGESTED_MODELS = [
+  // Fastest vision model on Numes by measured TTFT (453 ms, 2026-12-22).
+  "google/gemini-2.5-flash-lite",
+  "deepseek/deepseek-v4.1-flash:free",
   "z-ai/glm-5.3",
   "deepseek/deepseek-v4.1-flash",
   "moonshotai/kimi-k3.1-pro",
@@ -279,6 +282,7 @@ export const AI_PLAYER_SUGGESTED_MODELS = [
  * entry is `text` only, so the screenshot has to be dropped for it.
  */
 export const AI_PLAYER_VISION_MODELS = [
+  "google/gemini-2.5-flash-lite",
   "qwen/qwen3.8-27b",
   "dealignai/glm-5.3-flash-uncensored-fp8",
   "dealignai/deepseek-v4.1-flash-uncensored-fp8",
