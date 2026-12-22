@@ -546,9 +546,10 @@ export function buildChatCompletionRequest(
       max_completion_tokens: reasoning ? Math.max(maxTokens, 2_000) : maxTokens,
     };
     if (reasoning) {
-      // `low` is the default the service applies; only an explicit other
-      // choice from the environment is sent, and only for models that take it.
-      if (options.reasoningEffort && options.reasoningEffort !== "low") {
+      // Forward an explicit effort as-is, including "low": GPT-6 models
+      // default to medium, so dropping "low" silently ran every round at
+      // medium (Codex review on PR #71, 2026-12-22).
+      if (options.reasoningEffort) {
         base.reasoning_effort = options.reasoningEffort;
       } else if (!options.reasoningEffort && /luna/i.test(model)) {
         // Luna accepts "none" and answers a tiny JSON decision far faster

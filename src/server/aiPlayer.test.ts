@@ -233,6 +233,14 @@ describe("AI player request validation", () => {
     });
     expect(withEffort.reasoning_effort).toBe("high");
 
+    // "low" is forwarded too: GPT-6 defaults to medium, so dropping it
+    // would silently run at medium.
+    const withLow = buildChatCompletionRequest("gpt-6-luna", messages, {
+      providerId: "openai",
+      reasoningEffort: "low",
+    });
+    expect(withLow.reasoning_effort).toBe("low");
+
     // Older non-reasoning GPT models still take temperature.
     const legacy = buildChatCompletionRequest("gpt-4.1-mini", messages, { providerId: "openai" });
     expect(legacy.temperature).toBe(0.3);

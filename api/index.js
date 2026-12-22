@@ -58819,7 +58819,7 @@ function buildChatCompletionRequest(model, messages, options = {}) {
       max_completion_tokens: reasoning ? Math.max(maxTokens, 2e3) : maxTokens
     };
     if (reasoning) {
-      if (options.reasoningEffort && options.reasoningEffort !== "low") {
+      if (options.reasoningEffort) {
         base.reasoning_effort = options.reasoningEffort;
       } else if (!options.reasoningEffort && /luna/i.test(model)) {
         base.reasoning_effort = "none";
