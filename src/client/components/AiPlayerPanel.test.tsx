@@ -57,4 +57,11 @@ describe("AI player settings section", () => {
     expect(markup).not.toContain("<input");
     expect(markup).not.toContain("type=\"password\"");
   });
+
+  it("documents the OpenAI (GPT) key as an alternative provider", () => {
+    const markup = renderToStaticMarkup(<SettingsAiSection showAll />);
+    expect(markup).toContain("OPENAI_API_KEY");
+    expect(markup).toContain("platform.openai.com/api-keys");
+    expect(markup).toContain("AI_PLAYER_OPENAI_MODEL");
+  });
 });

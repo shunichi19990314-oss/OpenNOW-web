@@ -603,23 +603,26 @@
     },
     "ai": {
       "title": "AI player",
-      "description": "Let an AI play games with your Numes API key. The key is used only on the server and is never sent to the browser.",
+      "description": "Lasă o IA să joace cu cheia ta API Numes sau OpenAI (GPT). Cheia este folosită doar pe server.",
       "statusLabel": "Server status",
       "statusChecking": "Checking...",
-      "statusReady": "NUMES_API_KEY detected.",
-      "statusMissing": "NUMES_API_KEY is not set.",
+      "statusReady": "Cheie API (NUMES_API_KEY / OPENAI_API_KEY) detectată.",
+      "statusMissing": "Cheia API (NUMES_API_KEY / OPENAI_API_KEY) nu este setată.",
       "statusError": "Could not read the status. Check that you are signed in.",
       "badgeReady": "Ready",
       "badgeMissing": "Not configured",
       "modelLabel": "Default model",
-      "modelHint": "Change it with AI_PLAYER_MODEL. Free Numes models work without adding credits.",
+      "modelHint": "Se schimbă prin AI_PLAYER_MODEL (OpenAI: AI_PLAYER_OPENAI_MODEL).",
       "keyLabel": "How to set the key",
       "step1": "Create a key at Numes:",
       "step2": "Add the variables below to Render's Environment (or your local .env).",
       "step3": "Redeploy, then press the AI button during a stream.",
       "keyWarning": "The key is tied to your whole account balance. Never paste it into this app's UI or into chat.",
       "usageLabel": "Usage limits",
-      "usageHint": "AI_PLAYER_DAILY_REQUESTS caps requests per account per day (0 means unlimited)."
+      "usageHint": "AI_PLAYER_DAILY_REQUESTS caps requests per account per day (0 means unlimited).",
+      "providersLabel": "Furnizori",
+      "providersHint": "Setează NUMES_API_KEY sau OPENAI_API_KEY — unul singur este suficient. Cu ambele, panoul permite schimbarea lor.",
+      "step1Openai": "Creează o cheie la OpenAI (GPT):"
     }
   },
   "navbar": {
@@ -794,7 +797,7 @@
     "logClear": "消去",
     "modelLabel": "モデル",
     "statusUnavailable": "AIサーバーの状態を取得できませんでした。ページを再読み込みしてください。",
-    "missingKey": "サーバーに NUMES_API_KEY が設定されていません。設定 → AI プレイヤーを確認してください。",
+    "missingKey": "Nici NUMES_API_KEY, nici OPENAI_API_KEY nu este configurată pe server. Vezi Setări → AI player.",
     "disclaimer": "AIの操作はゲームパッド入力として送信されます。誤操作することがあるため、対戦相手がいるゲームでは使用しないでください。",
     "reload": "ページを再読み込み",
     "round": "ラウンド {{count}}",
@@ -847,7 +850,7 @@
     "log": {
       "session_expired": "Sesiunea acestui tab a expirat. Reîncarcă pagina și autentifică-te din nou.",
       "rate_limited": "Prea multe cereri. Se reîncearcă imediat.",
-      "not_configured": "NUMES_API_KEY nu este configurată pe server.",
+      "not_configured": "Nici NUMES_API_KEY, nici OPENAI_API_KEY nu este configurată pe server.",
       "network": "Serverul AI nu poate fi contactat. Verifică conexiunea.",
       "bad_reply": "Răspunsul AI nu a putut fi interpretat. Se reîncearcă în runda următoare.",
       "unknown_action": "AI a cerut o acțiune neacceptată, așa că nu s-a trimis nimic.",
@@ -859,6 +862,11 @@
     "visionUnavailableSwitch": "Alege un model cu imagini (ex. {{model}}) pentru a trimite ecranul",
     "statFramesHint": "Capturi realizate",
     "statDropped": "Respinse",
-    "modelSlowWarning": "Acest model răspunde lent, așa că fiecare rundă durează mai mult"
+    "modelSlowWarning": "Acest model răspunde lent, așa că fiecare rundă durează mai mult",
+    "providerLabel": "Furnizor",
+    "providers": {
+      "numes": "Numes",
+      "openai": "OpenAI (GPT)"
+    }
   }
 }

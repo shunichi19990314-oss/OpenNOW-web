@@ -16,7 +16,6 @@ import {
   requestAiPlayerChat,
   requestAiPlayerDecision,
 } from "./aiPlayer";
-import { AI_PLAYER_SUGGESTED_MODELS } from "@shared/aiPlayer";
 import { SPEED_TEST_STREAM } from "@shared/speedTestStream";
 
 function asyncRoute(handler: (request: Request, response: Response) => Promise<void>) {
@@ -461,10 +460,7 @@ export function registerApi(app: Express): void {
   app.get("/api/ai/status", asyncRoute(async (request, response) => {
     response.setHeader("Cache-Control", "no-store");
     await getSession(request, response).requireAuth();
-    response.json({
-      ...describeAiPlayerStatus(),
-      suggestedModels: AI_PLAYER_SUGGESTED_MODELS,
-    });
+    response.json(describeAiPlayerStatus());
   }));
 
   /**

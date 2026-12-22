@@ -23,6 +23,7 @@ import {
   type AiPlayerFrame,
   type AiPlayerMode,
   type AiPlayerObservation,
+  type AiPlayerProviderId,
 } from "../../shared/aiPlayer";
 import { api } from "../api";
 import { buildActionSequence, type InjectedGamepadState } from "./aiPlayerActions";
@@ -95,6 +96,8 @@ export interface AiPlayerLoopOptions {
   /** Chat mode: conversation so far, oldest first. */
   conversation?: AiChatTurn[];
   model?: string;
+  /** Provider to ask (`numes` / `openai`); omitted = server default. */
+  provider?: AiPlayerProviderId;
   /**
    * Stop after this many rounds.
    *
@@ -218,6 +221,7 @@ export function describeDecisionFailure(status: number, serverMessage: string): 
 interface RoundRequestBody {
   observation: AiPlayerObservation;
   model?: string;
+  provider?: AiPlayerProviderId;
   mode?: AiPlayerMode;
   /** Chat mode adds these. */
   message?: string;
@@ -235,6 +239,7 @@ export async function runAiPlayerRound(params: {
   sink: AiPlayerInputSink;
   mode?: AiPlayerMode;
   model?: string;
+  provider?: AiPlayerProviderId;
   signal?: AbortSignal;
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
@@ -266,12 +271,18 @@ export async function runAiPlayerRound(params: {
     ? {
       observation: params.observation,
       model: params.model,
+      provider: params.provider,
       mode: "chat",
       message: params.message,
       conversation: params.conversation,
       includeFrame: true,
     }
-    : { observation: params.observation, model: params.model, mode: "auto" };
+    : {
+      observation: params.observation,
+      model: params.model,
+      provider: params.provider,
+      mode: "auto",
+    };
 
   let payload: AiPlayerDecideResponse;
   try {
@@ -459,6 +470,7 @@ export async function runAiPlayerLoop(params: AiPlayerLoopParams): Promise<void>
       sink: params.sink,
       mode: options.mode ?? "auto",
       model: options.model,
+      provider: options.provider,
       signal: options.signal,
       sleep,
       now: options.now,

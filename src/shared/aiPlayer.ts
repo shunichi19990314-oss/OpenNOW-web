@@ -105,10 +105,39 @@ export interface AiPlayerDecideResponse {
   droppedFrame?: boolean;
 }
 
+/**
+ * Which upstream AI service answers a round.
+ *
+ * `numes` — the operator's Numes account (free models by default).
+ * `openai` — OpenAI's API (GPT models), used when `OPENAI_API_KEY` is set.
+ *
+ * Both speak the OpenAI chat-completions shape, so the transport is shared and
+ * only the credentials, base URL, model ids and the parameters GPT rejects
+ * differ.
+ */
+export type AiPlayerProviderId = "numes" | "openai";
+
+/** A selectable model, with the provider it belongs to. */
+export interface AiPlayerModelOption {
+  provider: AiPlayerProviderId;
+  id: string;
+  /** Whether the model accepts image input (a screenshot can be attached). */
+  vision: boolean;
+}
+
+export interface AiPlayerProviderStatus {
+  provider: AiPlayerProviderId;
+  configured: boolean;
+  model: string;
+  vision: boolean;
+}
+
 export interface AiPlayerStatus {
   /** Server has a key configured (never reveals the key itself). */
   configured: boolean;
-  /** Model id that will be used. */
+  /** Provider that answers when the request does not pick one. */
+  provider: AiPlayerProviderId;
+  /** Model id that will be used by default. */
   model: string;
   /** Base URL of the provider (no credentials). */
   baseUrl: string;
@@ -116,6 +145,10 @@ export interface AiPlayerStatus {
   reason?: "missing_key" | "disabled";
   /** Whether the configured model accepts image input. */
   vision: boolean;
+  /** Providers whose server-side key is present, in preference order. */
+  providers: AiPlayerProviderStatus[];
+  /** Models the picker may offer right now (union over configured providers). */
+  models: AiPlayerModelOption[];
 }
 
 /**
@@ -131,6 +164,8 @@ export interface AiPlayerDecideRequest {
   observation: AiPlayerObservation;
   /** Optional override picked in the UI; ignored when not in the allowlist. */
   model?: string;
+  /** Optional provider override (`numes` / `openai`); must have a server key. */
+  provider?: AiPlayerProviderId;
   /** Defaults to `auto` when omitted. */
   mode?: AiPlayerMode;
 }
@@ -143,6 +178,7 @@ export interface AiPlayerChatRequest {
   /** Earlier turns, oldest first. */
   conversation?: AiChatTurn[];
   model?: string;
+  provider?: AiPlayerProviderId;
   /** Whether to attach the captured frame (chat replies can be text-only). */
   includeFrame?: boolean;
 }
@@ -180,8 +216,36 @@ export const AI_PLAYER_CHAT_PATH = "/api/ai/chat";
 export const AI_PLAYER_STATUS_PATH = "/api/ai/status";
 export const AI_PLAYER_MODELS_PATH = "/api/ai/models";
 
+/** Providers the AI player can talk to, in preference order. */
+export const AI_PLAYER_PROVIDERS: readonly AiPlayerProviderId[] = ["numes", "openai"];
+
+export function isAiPlayerProviderId(value: unknown): value is AiPlayerProviderId {
+  return typeof value === "string" && (AI_PLAYER_PROVIDERS as readonly string[]).includes(value);
+}
+
 /** Default model: one of the free, tool-capable models on Numes. */
 export const AI_PLAYER_DEFAULT_MODEL = "z-ai/glm-5.3";
+
+/** OpenAI (GPT) endpoints and models. */
+export const AI_PLAYER_OPENAI_BASE_URL = "https://api.openai.com/v1";
+
+/**
+ * GPT models the picker offers, cheapest useful first.
+ *
+ * Every current OpenAI chat model accepts text *and* image input, so these are
+ * all usable with 「画面画像を AI に送る」. The ids are the bare OpenAI names
+ * (no `author/` prefix, unlike Numes), which is why model validation is
+ * provider-specific.
+ */
+export const AI_PLAYER_OPENAI_SUGGESTED_MODELS = [
+  "gpt-5.4-mini",
+  "gpt-5.4",
+  "gpt-6-luna",
+  "gpt-6.2-sol",
+] as const;
+
+/** Model used for OpenAI when neither `AI_PLAYER_OPENAI_MODEL` nor `OPENAI_MODEL` is set. */
+export const AI_PLAYER_OPENAI_DEFAULT_MODEL = "gpt-5.4-mini";
 
 /**
  * Models the settings UI offers.
@@ -214,7 +278,15 @@ export const AI_PLAYER_VISION_MODELS = [
   "dealignai/glm-5.3-flash-uncensored-fp8",
   "dealignai/deepseek-v4.1-flash-uncensored-fp8",
   "uniboshi/kimi-k3-abliterated-v1",
+  // Every current OpenAI chat model reads images, so the GPT list joins here.
+  ...AI_PLAYER_OPENAI_SUGGESTED_MODELS,
 ] as const;
+
+/**
+ * GPT model ids that accept images even when they are not in the list above
+ * (an operator pinning a newer model via `AI_PLAYER_OPENAI_MODEL`).
+ */
+const OPENAI_VISION_MODEL_PATTERN = /^(?:gpt-(?:4o|4\.1|5|6)|o[1-9])(?:[.-]|$)/i;
 
 /**
  * Models whose measured latency makes them a poor fit for a per-round loop.
@@ -239,14 +311,26 @@ export const AI_PLAYER_SLOW_MODELS: Readonly<Record<string, string>> = {
  */
 export const AI_PLAYER_VISION_FALLBACK_MODEL = "qwen/qwen3.8-27b";
 
+/** OpenAI model to fall back to when the visitor turns screen-send on. */
+export const AI_PLAYER_OPENAI_VISION_FALLBACK_MODEL = AI_PLAYER_OPENAI_DEFAULT_MODEL;
+
+/** Suggestion shown when the selected model cannot read images, per provider. */
+export function visionFallbackModelFor(provider: AiPlayerProviderId): string {
+  return provider === "openai" ? AI_PLAYER_OPENAI_VISION_FALLBACK_MODEL : AI_PLAYER_VISION_FALLBACK_MODEL;
+}
+
 /**
  * Whether `model` can accept image parts.
  *
  * Lives in the shared module so the panel and the proxy agree: a mismatch here
- * is what produced a hard `400` on every round.
+ * is what produced a hard `400` on every round. Model ids are disjoint across
+ * providers (`author/model` on Numes, bare `gpt-…` on OpenAI), so the check
+ * does not need the provider.
  */
 export function modelSupportsVision(model: string): boolean {
-  return (AI_PLAYER_VISION_MODELS as readonly string[]).includes(model);
+  const candidate = model.trim();
+  if ((AI_PLAYER_VISION_MODELS as readonly string[]).includes(candidate)) return true;
+  return OPENAI_VISION_MODEL_PATTERN.test(candidate);
 }
 
 /** Clamp on how long a single injected press may be held. */

@@ -1172,23 +1172,26 @@
     "advanced": "詳細設定",
     "ai": {
       "title": "AI プレイヤー",
-      "description": "Numes の API キーを使い、AI にゲームをプレイさせます。キーはサーバー側でのみ使い、ブラウザには一切送信しません。",
+      "description": "Numes または OpenAI(GPT)の API キーを使い、AI にゲームをプレイさせます。キーはサーバー側でのみ使い、ブラウザには一切送信しません。",
       "statusLabel": "サーバーの状態",
       "statusChecking": "確認中...",
-      "statusReady": "NUMES_API_KEY を検出しました。",
-      "statusMissing": "NUMES_API_KEY が未設定です。",
+      "statusReady": "API キー(NUMES_API_KEY / OPENAI_API_KEY)を検出しました。",
+      "statusMissing": "API キー(NUMES_API_KEY / OPENAI_API_KEY)が未設定です。",
       "statusError": "状態を取得できませんでした。ログイン状態を確認してください。",
       "badgeReady": "利用可能",
       "badgeMissing": "未設定",
       "modelLabel": "既定のモデル",
-      "modelHint": "AI_PLAYER_MODEL で変更できます。Numes の無料モデルは残高なしでも試せます。",
+      "modelHint": "AI_PLAYER_MODEL(OpenAI は AI_PLAYER_OPENAI_MODEL)で変更できます。",
       "keyLabel": "API キーの設定方法",
       "step1": "Numes でキーを発行します:",
       "step2": "Render の環境変数(またはローカルの .env)に以下を追加します。",
       "step3": "再デプロイして、配信画面の「AI」ボタンから開始します。",
       "keyWarning": "キーはアカウント全体の残高に紐づきます。絶対にこのアプリの画面やチャットに貼り付けないでください。",
       "usageLabel": "使用量の制御",
-      "usageHint": "AI_PLAYER_DAILY_REQUESTS で 1 アカウントあたりの 1 日のリクエスト上限を設定できます(0 で無制限)。"
+      "usageHint": "AI_PLAYER_DAILY_REQUESTS で 1 アカウントあたりの 1 日のリクエスト上限を設定できます(0 で無制限)。",
+      "providersLabel": "連携プロバイダ",
+      "providersHint": "NUMES_API_KEY または OPENAI_API_KEY のどちらか一方でも設定すると AI プレイヤーが使えます。両方設定すると配信画面のパネルで切り替えられます。",
+      "step1Openai": "OpenAI (GPT) でキーを発行します:"
     },
     "nav": {
       "groupAccount": "アカウント",
@@ -1553,7 +1556,7 @@
     "logClear": "消去",
     "modelLabel": "モデル",
     "statusUnavailable": "AIサーバーの状態を取得できませんでした。ページを再読み込みしてください。",
-    "missingKey": "サーバーに NUMES_API_KEY が設定されていません。設定 → AI プレイヤーを確認してください。",
+    "missingKey": "サーバーに NUMES_API_KEY または OPENAI_API_KEY が設定されていません。設定 → AI プレイヤーを確認してください。",
     "disclaimer": "AIの操作はゲームパッド入力として送信されます。誤操作することがあるため、対戦相手がいるゲームでは使用しないでください。",
     "reload": "ページを再読み込み",
     "round": "ラウンド {{count}}",
@@ -1606,7 +1609,7 @@
     "log": {
       "session_expired": "このタブのログイン情報が切れています。ページを再読み込みして、ログインし直してください。",
       "rate_limited": "リクエストが集中しています。少し待ってから再試行します。",
-      "not_configured": "サーバーに NUMES_API_KEY が設定されていません。",
+      "not_configured": "サーバーに NUMES_API_KEY または OPENAI_API_KEY が設定されていません。",
       "network": "AIサーバーに接続できませんでした。通信環境を確認してください。",
       "bad_reply": "AIの応答を解釈できませんでした。次のラウンドで再試行します。",
       "unknown_action": "AIが未対応の操作を要求したため、入力は送信しませんでした。",
@@ -1621,7 +1624,12 @@
     "statFramesHint": "取得した画面",
     "statDropped": "画面拒否",
     "modelSlowWarning": "応答が遅いモデルのため、1 ラウンドに時間がかかります",
-    "statusUnavailableFallback": "利用できません"
+    "statusUnavailableFallback": "利用できません",
+    "providerLabel": "プロバイダ",
+    "providers": {
+      "numes": "Numes",
+      "openai": "OpenAI (GPT)"
+    }
   },
   "collections": {
     "menuLabel": "コレクションメニュー",

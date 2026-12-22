@@ -603,23 +603,26 @@
     },
     "ai": {
       "title": "AI player",
-      "description": "Let an AI play games with your Numes API key. The key is used only on the server and is never sent to the browser.",
+      "description": "Laissez une IA jouer avec votre clé API Numes ou OpenAI (GPT). La clé n'est utilisée que sur le serveur.",
       "statusLabel": "Server status",
       "statusChecking": "Checking...",
-      "statusReady": "NUMES_API_KEY detected.",
-      "statusMissing": "NUMES_API_KEY is not set.",
+      "statusReady": "Clé d'API (NUMES_API_KEY / OPENAI_API_KEY) détectée.",
+      "statusMissing": "La clé d'API (NUMES_API_KEY / OPENAI_API_KEY) n'est pas définie.",
       "statusError": "Could not read the status. Check that you are signed in.",
       "badgeReady": "Ready",
       "badgeMissing": "Not configured",
       "modelLabel": "Default model",
-      "modelHint": "Change it with AI_PLAYER_MODEL. Free Numes models work without adding credits.",
+      "modelHint": "Modifiable via AI_PLAYER_MODEL (OpenAI : AI_PLAYER_OPENAI_MODEL).",
       "keyLabel": "How to set the key",
       "step1": "Create a key at Numes:",
       "step2": "Add the variables below to Render's Environment (or your local .env).",
       "step3": "Redeploy, then press the AI button during a stream.",
       "keyWarning": "The key is tied to your whole account balance. Never paste it into this app's UI or into chat.",
       "usageLabel": "Usage limits",
-      "usageHint": "AI_PLAYER_DAILY_REQUESTS caps requests per account per day (0 means unlimited)."
+      "usageHint": "AI_PLAYER_DAILY_REQUESTS caps requests per account per day (0 means unlimited).",
+      "providersLabel": "Fournisseurs",
+      "providersHint": "Définissez NUMES_API_KEY ou OPENAI_API_KEY : une seule suffit. Avec les deux, le panneau permet de basculer entre eux.",
+      "step1Openai": "Créez une clé chez OpenAI (GPT) :"
     }
   },
   "navbar": {
@@ -794,7 +797,7 @@
     "logClear": "消去",
     "modelLabel": "モデル",
     "statusUnavailable": "AIサーバーの状態を取得できませんでした。ページを再読み込みしてください。",
-    "missingKey": "サーバーに NUMES_API_KEY が設定されていません。設定 → AI プレイヤーを確認してください。",
+    "missingKey": "Ni NUMES_API_KEY ni OPENAI_API_KEY n'est configurée sur le serveur. Voir Paramètres → AI player.",
     "disclaimer": "AIの操作はゲームパッド入力として送信されます。誤操作することがあるため、対戦相手がいるゲームでは使用しないでください。",
     "reload": "ページを再読み込み",
     "round": "ラウンド {{count}}",
@@ -847,7 +850,7 @@
     "log": {
       "session_expired": "La session de cet onglet a expiré. Rechargez la page et reconnectez-vous.",
       "rate_limited": "Trop de requêtes. Nouvelle tentative dans un instant.",
-      "not_configured": "NUMES_API_KEY n'est pas configurée sur le serveur.",
+      "not_configured": "Ni NUMES_API_KEY ni OPENAI_API_KEY n'est configurée sur le serveur.",
       "network": "Impossible de joindre le serveur IA. Vérifiez votre connexion.",
       "bad_reply": "La réponse de l'IA est illisible. Nouvel essai au prochain tour.",
       "unknown_action": "L'IA a demandé une action non prise en charge ; rien n'a été envoyé.",
@@ -859,6 +862,11 @@
     "visionUnavailableSwitch": "Choisissez un modèle compatible images (ex. {{model}}) pour envoyer l'écran",
     "statFramesHint": "Captures prises",
     "statDropped": "Refusées",
-    "modelSlowWarning": "Ce modèle répond lentement ; chaque manche prend plus de temps"
+    "modelSlowWarning": "Ce modèle répond lentement ; chaque manche prend plus de temps",
+    "providerLabel": "Fournisseur",
+    "providers": {
+      "numes": "Numes",
+      "openai": "OpenAI (GPT)"
+    }
   }
 }

@@ -5133,6 +5133,32 @@ button.game-card-store-chip.owned.active:hover {
   background: color-mix(in srgb, var(--ink) 7%, transparent);
 }
 
+.settings-ai-providers {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.settings-ai-provider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.74rem;
+}
+
+.settings-ai-provider--ok {
+  color: var(--success, #4ade80);
+}
+
+.settings-ai-provider--warn {
+  color: var(--ink-muted);
+}
+
+.settings-ai-provider-name {
+  font-weight: 700;
+  color: var(--ink);
+}
+
 .settings-row--stacked {
   flex-direction: column;
   align-items: stretch;
@@ -8115,6 +8141,19 @@ button.game-card-store-chip.owned.active:hover {
   background: var(--bg-c);
   border: 1px solid var(--panel-border);
   border-radius: var(--r-sm);
+}
+
+/* Provider and model pickers stack like the rest of the panel (label, then
+   control). Only the provider row is conditional, so both share one shape. */
+.ai-player-provider,
+.ai-player-model-select {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ai-player-provider {
+  margin-bottom: 6px;
 }
 
 /*

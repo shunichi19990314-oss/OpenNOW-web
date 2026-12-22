@@ -1,18 +1,28 @@
 /**
  * Server-side proxy for the AI player.
  *
- * The browser never sees the provider key: it posts a compact observation here,
+ * The browser never sees a provider key: it posts a compact observation here,
  * and this module turns it into a chat request against an OpenAI-compatible
- * endpoint (Numes by default) and returns the model's text for the client-side
+ * endpoint (Numes or OpenAI) and returns the model's text for the client-side
  * parser to validate.
  *
  * Configuration is environment-only, matching how the rest of the operator
  * settings work (`SESSION_SECRET`, `OPENNOW_ACCESS_PASSWORD`, ...):
  *
- *   NUMES_API_KEY   sk-...                       (required; server-side only)
+ *   NUMES_API_KEY   sk-...                       (Numes; server-side only)
  *   NUMES_BASE_URL  https://api.numes.ai/api/v1  (optional override)
  *   AI_PLAYER_MODEL z-ai/glm-5.3                 (optional override)
+ *
+ *   OPENAI_API_KEY  sk-...                       (OpenAI / GPT; server-side only)
+ *   OPENAI_BASE_URL https://api.openai.com/v1    (optional override)
+ *   AI_PLAYER_OPENAI_MODEL gpt-5.4-mini          (optional override)
+ *   AI_PLAYER_OPENAI_REASONING_EFFORT low        (optional: none/minimal/low/medium/high/xhigh)
+ *
  *   AI_PLAYER_DAILY_REQUESTS  0                  (per-user/day cap, 0 = off)
+ *   AI_PLAYER_TIMEOUT_MS      60000              (per-request deadline)
+ *
+ * Either key is enough to enable the feature; with both set, Numes stays the
+ * default provider and the panel lets the visitor switch to GPT.
  */
 import {
   AI_PLAYER_CHAT_SYSTEM_PROMPT,
@@ -24,7 +34,13 @@ import {
 import {
   AI_PLAYER_DEFAULT_MODEL,
   AI_PLAYER_FRAME_MAX_BYTES,
-  AI_PLAYER_VISION_MODELS,
+  AI_PLAYER_OPENAI_BASE_URL,
+  AI_PLAYER_OPENAI_DEFAULT_MODEL,
+  AI_PLAYER_OPENAI_SUGGESTED_MODELS,
+  AI_PLAYER_PROVIDERS,
+  AI_PLAYER_SUGGESTED_MODELS,
+  isAiPlayerProviderId,
+  modelSupportsVision,
   type AiChatMessage,
   type AiPlayerChatRequest,
   type AiPlayerDecideRequest,
@@ -33,11 +49,16 @@ import {
   type AiPlayerErrorCode,
   type AiPlayerFrame,
   type AiPlayerMode,
+  type AiPlayerModelOption,
   type AiPlayerObservation,
+  type AiPlayerProviderId,
+  type AiPlayerProviderStatus,
   type AiPlayerStatus,
 } from "@shared/aiPlayer";
 
-const DEFAULT_BASE_URL = "https://api.numes.ai/api/v1";
+export { modelSupportsVision };
+
+const DEFAULT_NUMES_BASE_URL = "https://api.numes.ai/api/v1";
 /**
  * Deadline for one provider round-trip.
  *
@@ -62,21 +83,58 @@ const MAX_ACTIONS_OFFERED = 40;
 const MAX_FRAME_DATA_URL_LENGTH = Math.ceil(AI_PLAYER_FRAME_MAX_BYTES / 3) * 4;
 
 /**
- * Models an operator may pin without exposing the key.
+ * Model ids an operator may pin without exposing the key.
  *
  * The allowlist is not about cost — free models cost nothing — but about
  * blast radius: the model id is a user-supplied string in the request body, and
  * an unrestricted value would let any visitor route traffic (and the operator's
  * key) to arbitrary third-party hosts if the provider ever honours
  * `provider/base_url` routing.
+ *
+ * Numes ids are `author/model`; OpenAI (GPT) ids are bare (`gpt-5.4-mini`), and
+ * a slash must not be accepted there.
  */
-const ALLOWED_MODEL_PATTERN = /^[a-z0-9][a-z0-9._-]{0,63}\/[a-z0-9][a-z0-9._-]{0,63}$/i;
+const NUMES_MODEL_PATTERN = /^[a-z0-9][a-z0-9._-]{0,63}\/[a-z0-9][a-z0-9._-]{0,63}$/i;
+const OPENAI_MODEL_PATTERN = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
 
-export interface AiPlayerConfig {
+/** Kept under its old name for the internals export used in tests. */
+const ALLOWED_MODEL_PATTERN = NUMES_MODEL_PATTERN;
+
+/**
+ * Reasoning effort values OpenAI accepts for its thinking models.
+ *
+ * `low` is the default we send: the AI player wants a tiny JSON decision per
+ * round, so reasoning effort above low mostly adds latency to a per-round loop.
+ * `none`/`minimal` are only available on some models, which is why they are
+ * opt-in through the environment variable instead of the default.
+ */
+const REASONING_EFFORT_VALUES = ["none", "minimal", "low", "medium", "high", "xhigh"] as const;
+type ReasoningEffort = typeof REASONING_EFFORT_VALUES[number];
+
+export interface AiPlayerProviderConfig {
+  id: AiPlayerProviderId;
   apiKey: string;
   baseUrl: string;
   model: string;
+  /** OpenAI only: value of `reasoning_effort` to send for thinking models. */
+  reasoningEffort?: ReasoningEffort;
+}
+
+export interface AiPlayerConfig {
+  /** Every known provider, in preference order (a missing key means unusable). */
+  providers: AiPlayerProviderConfig[];
   dailyRequestCap: number;
+}
+
+function normalizeBaseUrl(raw: string, fallback: string): string {
+  // Strip a trailing slash: "https://x/api/v1/" + "/chat/completions" would
+  // otherwise produce a double slash that some gateways 404.
+  return (raw || fallback).replace(/\/+$/, "");
+}
+
+function readReasoningEffort(env: NodeJS.ProcessEnv): ReasoningEffort | undefined {
+  const raw = readEnvFrom(env, "AI_PLAYER_OPENAI_REASONING_EFFORT").toLowerCase();
+  return (REASONING_EFFORT_VALUES as readonly string[]).includes(raw) ? raw as ReasoningEffort : undefined;
 }
 
 /**
@@ -86,16 +144,23 @@ export interface AiPlayerConfig {
  * change does not require a code change, and so tests can inject a value.
  */
 export function resolveAiPlayerConfig(env: NodeJS.ProcessEnv = process.env): AiPlayerConfig {
-  const rawBaseUrl = readEnvFrom(env, "NUMES_BASE_URL") || DEFAULT_BASE_URL;
-  // Strip a trailing slash: "https://x/api/v1/" + "/chat/completions" would
-  // otherwise produce a double slash that some gateways 404.
-  const baseUrl = rawBaseUrl.replace(/\/+$/, "");
-  const model = readEnvFrom(env, "AI_PLAYER_MODEL") || AI_PLAYER_DEFAULT_MODEL;
   const cap = Number.parseInt(readEnvFrom(env, "AI_PLAYER_DAILY_REQUESTS"), 10);
   return {
-    apiKey: readEnvFrom(env, "NUMES_API_KEY"),
-    baseUrl,
-    model,
+    providers: [
+      {
+        id: "numes",
+        apiKey: readEnvFrom(env, "NUMES_API_KEY"),
+        baseUrl: normalizeBaseUrl(readEnvFrom(env, "NUMES_BASE_URL"), DEFAULT_NUMES_BASE_URL),
+        model: readEnvFrom(env, "AI_PLAYER_MODEL") || AI_PLAYER_DEFAULT_MODEL,
+      },
+      {
+        id: "openai",
+        apiKey: readEnvFrom(env, "OPENAI_API_KEY"),
+        baseUrl: normalizeBaseUrl(readEnvFrom(env, "OPENAI_BASE_URL"), AI_PLAYER_OPENAI_BASE_URL),
+        model: readEnvFrom(env, "AI_PLAYER_OPENAI_MODEL") || AI_PLAYER_OPENAI_DEFAULT_MODEL,
+        reasoningEffort: readReasoningEffort(env),
+      },
+    ],
     dailyRequestCap: Number.isFinite(cap) && cap > 0 ? cap : 0,
   };
 }
@@ -105,24 +170,70 @@ function readEnvFrom(env: NodeJS.ProcessEnv, name: string): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-/**
- * Whether the configured model can accept images.
- *
- * Used by the UI to warn before spending tokens on frames that would be
- * rejected, and to decide whether "画面を送る" is even meaningful.
- */
-export function modelSupportsVision(model: string): boolean {
-  return (AI_PLAYER_VISION_MODELS as readonly string[]).includes(model);
+/** The key each provider reads from the environment, for error messages. */
+function apiKeyEnvName(provider: AiPlayerProviderId): string {
+  return provider === "openai" ? "OPENAI_API_KEY" : "NUMES_API_KEY";
 }
 
-/** Status shown in the settings panel. Never includes the key. */
+function findProvider(config: AiPlayerConfig, id: AiPlayerProviderId): AiPlayerProviderConfig | undefined {
+  return config.providers.find((provider) => provider.id === id);
+}
+
+/** Providers that have a usable key, in preference order. */
+function configuredProviders(config: AiPlayerConfig): AiPlayerProviderConfig[] {
+  const order = AI_PLAYER_PROVIDERS;
+  return config.providers
+    .filter((provider) => provider.apiKey.length > 0)
+    .slice()
+    .sort((left, right) => order.indexOf(left.id) - order.indexOf(right.id));
+}
+
+function defaultProvider(config: AiPlayerConfig): AiPlayerProviderConfig | undefined {
+  return configuredProviders(config)[0];
+}
+
+/** Models the picker may offer for `provider`: its default plus the suggestions. */
+function suggestedModelsFor(provider: AiPlayerProviderConfig): string[] {
+  const suggested = provider.id === "openai" ? AI_PLAYER_OPENAI_SUGGESTED_MODELS : AI_PLAYER_SUGGESTED_MODELS;
+  return Array.from(new Set([provider.model, ...suggested]));
+}
+
+/**
+ * Status shown in the settings panel. Never includes a key.
+ *
+ * Lists every provider and the models the picker can offer, so the browser can
+ * switch between Numes and OpenAI without hard-coding either list.
+ */
 export function describeAiPlayerStatus(config: AiPlayerConfig = resolveAiPlayerConfig()): AiPlayerStatus {
+  const configured = configuredProviders(config);
+  const active = configured[0];
+  const providers: AiPlayerProviderStatus[] = AI_PLAYER_PROVIDERS.map((id) => {
+    const provider = findProvider(config, id);
+    const hasKey = Boolean(provider && provider.apiKey.length > 0);
+    const model = provider?.model ?? "";
+    return {
+      provider: id,
+      configured: hasKey,
+      model,
+      vision: hasKey ? modelSupportsVision(model) : false,
+    };
+  });
+  const models: AiPlayerModelOption[] = configured.flatMap((provider) =>
+    suggestedModelsFor(provider).map((id) => ({
+      provider: provider.id,
+      id,
+      vision: modelSupportsVision(id),
+    })),
+  );
   return {
-    configured: config.apiKey.length > 0,
-    model: config.model,
-    baseUrl: config.baseUrl,
-    reason: config.apiKey.length > 0 ? undefined : "missing_key",
-    vision: modelSupportsVision(config.model),
+    configured: configured.length > 0,
+    provider: active?.id ?? AI_PLAYER_PROVIDERS[0],
+    model: active?.model ?? findProvider(config, AI_PLAYER_PROVIDERS[0])?.model ?? AI_PLAYER_DEFAULT_MODEL,
+    baseUrl: active?.baseUrl ?? findProvider(config, AI_PLAYER_PROVIDERS[0])?.baseUrl ?? DEFAULT_NUMES_BASE_URL,
+    reason: configured.length > 0 ? undefined : "missing_key",
+    vision: active ? modelSupportsVision(active.model) : false,
+    providers,
+    models,
   };
 }
 
@@ -242,14 +353,59 @@ export function sanitizeFrame(raw: unknown): AiPlayerFrame | undefined {
   return { dataUrl, width: Math.round(width), height: Math.round(height) };
 }
 
-/** Picks the model for a request, refusing anything outside the allowlist. */
-export function resolveRequestModel(requested: unknown, config: AiPlayerConfig): string {
+/**
+ * Picks the provider for a request.
+ *
+ * A provider the browser asked for must have a server key; anything unknown
+ * falls back to the default (Numes if present, otherwise OpenAI). The provider
+ * is never inferred from the model id: a made-up name must not be able to pick
+ * a host.
+ */
+export function resolveRequestProvider(requested: unknown, config: AiPlayerConfig): AiPlayerProviderConfig {
+  if (isAiPlayerProviderId(requested)) {
+    const provider = findProvider(config, requested);
+    if (provider && provider.apiKey.length > 0) return provider;
+    throw new AiPlayerError(
+      "missing_key",
+      `AI プレイヤー(${requested === "openai" ? "OpenAI / GPT" : "Numes"})が未設定です。`
+        + `サーバーに ${apiKeyEnvName(requested)} を設定してください。`,
+      503,
+    );
+  }
+  if (requested !== undefined && requested !== null && requested !== "") {
+    throw new AiPlayerError("invalid_response", "プロバイダの指定が不正です。", 400);
+  }
+  const fallback = defaultProvider(config);
+  if (!fallback) {
+    throw new AiPlayerError(
+      "missing_key",
+      "AI プレイヤーが未設定です。サーバーに NUMES_API_KEY または OPENAI_API_KEY を設定してください。",
+      503,
+    );
+  }
+  return fallback;
+}
+
+/**
+ * Picks the model for a request, refusing anything outside the allowlist.
+ *
+ * The shape depends on the provider: Numes ids are `author/model`, OpenAI ids
+ * are bare (`gpt-5.4-mini`) and a slash is rejected there.
+ */
+export function resolveRequestModel(requested: unknown, provider: AiPlayerProviderConfig): string {
   if (typeof requested !== "string" || requested.trim().length === 0) {
-    return config.model;
+    return provider.model;
   }
   const candidate = requested.trim();
-  if (!ALLOWED_MODEL_PATTERN.test(candidate)) {
-    throw new AiPlayerError("invalid_response", "モデル ID は author/model の形式で指定してください。", 400);
+  const pattern = provider.id === "openai" ? OPENAI_MODEL_PATTERN : NUMES_MODEL_PATTERN;
+  if (!pattern.test(candidate)) {
+    throw new AiPlayerError(
+      "invalid_response",
+      provider.id === "openai"
+        ? "OpenAI のモデル ID は gpt-5.4-mini のような形式で指定してください。"
+        : "モデル ID は author/model の形式で指定してください。",
+      400,
+    );
   }
   return candidate;
 }
@@ -344,14 +500,63 @@ export interface ChatCompletionRequest {
   messages: AiChatMessage[];
   temperature?: number;
   max_tokens?: number;
+  /** OpenAI reasoning models reject `max_tokens` and want this instead. */
+  max_completion_tokens?: number;
+  /** OpenAI only: how hard a thinking model should reason before answering. */
+  reasoning_effort?: ReasoningEffort;
 }
 
-/** Builds the provider request body. Exported for tests. */
+/**
+ * Whether a model needs the OpenAI reasoning-model parameter rules.
+ *
+ * The GPT-5/GPT-6 families and the o-series reject `max_tokens` and
+ * `temperature` on Chat Completions: a request that sends them fails with
+ * `400 unsupported_parameter`, which would make every round fail.
+ * `max_completion_tokens` replaces the former and the sampling controls are
+ * simply omitted.
+ */
+function isOpenAiReasoningModel(model: string): boolean {
+  return /^(?:gpt-[5-9]|o[1-9])(?:[.-]|$)/i.test(model.trim());
+}
+
+/**
+ * Builds the provider request body. Exported for tests.
+ *
+ * Pass `providerId: "openai"` to apply OpenAI's parameter rules; the default
+ * keeps the existing Numes shape (`temperature` + `max_tokens`).
+ */
 export function buildChatCompletionRequest(
   model: string,
   messages: AiChatMessage[],
-  options: { maxTokens?: number } = {},
+  options: {
+    maxTokens?: number;
+    providerId?: AiPlayerProviderId;
+    reasoningEffort?: ReasoningEffort;
+  } = {},
 ): ChatCompletionRequest {
+  const maxTokens = options.maxTokens ?? 400;
+  if (options.providerId === "openai") {
+    const reasoning = isOpenAiReasoningModel(model);
+    const base: ChatCompletionRequest = {
+      model,
+      messages,
+      // Reasoning tokens share the completion budget, so a cap sized for the
+      // JSON answer alone would come back empty (`finish_reason: "length"`).
+      // A cap is not billed unless used, so the reasoning models get headroom.
+      max_completion_tokens: reasoning ? Math.max(maxTokens, 2_000) : maxTokens,
+    };
+    if (reasoning) {
+      // `low` is the default the service applies; only an explicit other
+      // choice from the environment is sent, and only for models that take it.
+      if (options.reasoningEffort && options.reasoningEffort !== "low") {
+        base.reasoning_effort = options.reasoningEffort;
+      }
+      return base;
+    }
+    // Non-reasoning GPT models (gpt-4.1, gpt-4o …) still accept temperature.
+    base.temperature = 0.3;
+    return base;
+  }
   return {
     model,
     messages,
@@ -361,7 +566,7 @@ export function buildChatCompletionRequest(
     // caps worst-case spend per request on paid models. Vision rounds get a bit
     // more because the model tends to reason about the image before answering,
     // and a truncated reply would arrive as invalid JSON.
-    max_tokens: options.maxTokens ?? 400,
+    max_tokens: maxTokens,
   };
 }
 
@@ -381,6 +586,7 @@ export function buildRequestForMode(
   model: string,
   observation: AiPlayerObservation,
   visionSupported: boolean,
+  options: { providerId?: AiPlayerProviderId; reasoningEffort?: ReasoningEffort } = {},
 ): ChatCompletionRequest {
   const systemPrompt = mode === "chat" ? AI_PLAYER_CHAT_SYSTEM_PROMPT : AI_PLAYER_SYSTEM_PROMPT;
   const text = buildObservationText(observation);
@@ -391,7 +597,14 @@ export function buildRequestForMode(
       toChatMessage("system", systemPrompt),
       toChatMessage("user", buildUserContent(text, frame)),
     ],
-    { maxTokens: frame ? 700 : 400 },
+    {
+      // Vision rounds get a bit more room because the model tends to reason
+      // about the image before answering, and a truncated reply is invalid JSON.
+      // Reasoning GPT models also spend part of this budget on hidden thinking.
+      maxTokens: frame ? 700 : (options.providerId === "openai" ? 800 : 400),
+      providerId: options.providerId,
+      reasoningEffort: options.reasoningEffort,
+    },
   );
 }
 
@@ -469,7 +682,7 @@ interface UpstreamResult {
 
 async function callProvider(
   body: string,
-  config: AiPlayerConfig,
+  provider: AiPlayerProviderConfig,
   fetchImpl: typeof fetch,
   timeoutMs: number,
   model: string,
@@ -479,12 +692,12 @@ async function callProvider(
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   let response: Response;
   try {
-    response = await fetchImpl(`${config.baseUrl}/chat/completions`, {
+    response = await fetchImpl(`${provider.baseUrl}/chat/completions`, {
       method: "POST",
       headers: {
         // Authorization is the only place the key appears: no logging, no
         // query string, no error text.
-        Authorization: `Bearer ${config.apiKey}`,
+        Authorization: `Bearer ${provider.apiKey}`,
         "Content-Type": "application/json",
         Accept: "application/json",
       },
@@ -527,7 +740,7 @@ async function callProvider(
     // The provider names the field it rejected; without that line a 400 is
     // indistinguishable from any other 400 and cannot be fixed.
     const errorBody = await response.json().catch(() => null);
-    const detail = describeUpstreamError(errorBody, config.apiKey);
+    const detail = describeUpstreamError(errorBody, provider.apiKey);
     const code = errorCodeForStatus(response.status);
     const head = code === "frame_too_large"
       ? "画面データが大きすぎるため AI プロバイダに拒否されました"
@@ -586,17 +799,14 @@ export async function requestAiPlayerDecision(
   const now = deps.now ?? Date.now;
   const fetchImpl = deps.fetchImpl ?? fetch;
 
-  if (!config.apiKey) {
-    throw new AiPlayerError(
-      "missing_key",
-      "AI プレイヤーが未設定です。サーバーに NUMES_API_KEY を設定してください。",
-      503,
-    );
-  }
+  // The provider decides which key, base URL and model apply, so a missing key
+  // on one service does not disable the other (Numes vs OpenAI / GPT).
+  const provider = resolveRequestProvider(request?.provider, config);
 
   const observation = sanitizeObservation(request?.observation);
-  const model = resolveRequestModel(request?.model, config);
+  const model = resolveRequestModel(request?.model, provider);
   const mode: AiPlayerMode = request?.mode === "chat" ? "chat" : "auto";
+  const buildOptions = { providerId: provider.id, reasoningEffort: provider.reasoningEffort };
 
   const retryAfterSeconds = reserveDailyRequest(userId, config.dailyRequestCap, now());
   if (retryAfterSeconds !== null) {
@@ -609,13 +819,13 @@ export async function requestAiPlayerDecision(
   }
 
   const visionSupported = modelSupportsVision(model);
-  const requestBody = buildRequestForMode(mode, model, observation, visionSupported);
+  const requestBody = buildRequestForMode(mode, model, observation, visionSupported, buildOptions);
   const hasFrame = visionSupported && Boolean(observation.frame);
   const timeoutMs = deps.timeoutMs ?? resolveRequestTimeoutMs();
 
   try {
     const { text, usage } = await callProvider(
-      JSON.stringify(requestBody), config, fetchImpl, timeoutMs, model,
+      JSON.stringify(requestBody), provider, fetchImpl, timeoutMs, model,
     );
     // The client parses and validates the JSON shape (it owns the action table);
     // here only the raw text travels back, with usage for the UI.
@@ -627,9 +837,9 @@ export async function requestAiPlayerDecision(
     // flag tells the UI to say so instead of silently going blind.
     if (!hasFrame || !(error instanceof AiPlayerError)) throw error;
     if (error.code !== "upstream_error") throw error;
-    const textOnly = buildRequestForMode(mode, model, { ...observation, frame: undefined }, false);
+    const textOnly = buildRequestForMode(mode, model, { ...observation, frame: undefined }, false, buildOptions);
     const { text, usage } = await callProvider(
-      JSON.stringify(textOnly), config, fetchImpl, timeoutMs, model,
+      JSON.stringify(textOnly), provider, fetchImpl, timeoutMs, model,
     );
     return { raw: text, usage, droppedFrame: true };
   }
@@ -662,7 +872,7 @@ export async function requestAiPlayerChat(
   };
   const config = deps.config ?? resolveAiPlayerConfig();
   return requestAiPlayerDecision(
-    { observation: withInstruction, model: request.model, mode: "chat" },
+    { observation: withInstruction, model: request.model, provider: request.provider, mode: "chat" },
     userId,
     { ...deps, config },
   );
@@ -673,4 +883,6 @@ export const aiPlayerInternals = {
   dailyUsage,
   clearUsage: () => dailyUsage.clear(),
   ALLOWED_MODEL_PATTERN,
+  NUMES_MODEL_PATTERN,
+  OPENAI_MODEL_PATTERN,
 };

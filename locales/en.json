@@ -1175,23 +1175,26 @@
     "advanced": "Advanced",
     "ai": {
       "title": "AI player",
-      "description": "Let an AI play games with your Numes API key. The key is used only on the server and is never sent to the browser.",
+      "description": "Let an AI play games with your Numes or OpenAI (GPT) API key. The key is used only on the server and is never sent to the browser.",
       "statusLabel": "Server status",
       "statusChecking": "Checking...",
-      "statusReady": "NUMES_API_KEY detected.",
-      "statusMissing": "NUMES_API_KEY is not set.",
+      "statusReady": "API key (NUMES_API_KEY / OPENAI_API_KEY) detected.",
+      "statusMissing": "API key (NUMES_API_KEY / OPENAI_API_KEY) is not set.",
       "statusError": "Could not read the status. Check that you are signed in.",
       "badgeReady": "Ready",
       "badgeMissing": "Not configured",
       "modelLabel": "Default model",
-      "modelHint": "Change it with AI_PLAYER_MODEL. Free Numes models work without adding credits.",
+      "modelHint": "Change it with AI_PLAYER_MODEL (OpenAI: AI_PLAYER_OPENAI_MODEL).",
       "keyLabel": "How to set the key",
       "step1": "Create a key at Numes:",
       "step2": "Add the variables below to Render's Environment (or your local .env).",
       "step3": "Redeploy, then press the AI button during a stream.",
       "keyWarning": "The key is tied to your whole account balance. Never paste it into this app's UI or into chat.",
       "usageLabel": "Usage limits",
-      "usageHint": "AI_PLAYER_DAILY_REQUESTS caps requests per account per day (0 means unlimited)."
+      "usageHint": "AI_PLAYER_DAILY_REQUESTS caps requests per account per day (0 means unlimited).",
+      "providersLabel": "Providers",
+      "providersHint": "Set NUMES_API_KEY or OPENAI_API_KEY — either one enables the AI player. With both set you can switch between them in the in-stream panel.",
+      "step1Openai": "Create a key at OpenAI (GPT):"
     },
     "nav": {
       "groupAccount": "Account",
@@ -1553,7 +1556,7 @@
     "logClear": "Clear",
     "modelLabel": "Model",
     "statusUnavailable": "Could not read the AI server status. Please reload the page.",
-    "missingKey": "NUMES_API_KEY is not configured on the server. See Settings → AI player.",
+    "missingKey": "Neither NUMES_API_KEY nor OPENAI_API_KEY is configured on the server. See Settings → AI player.",
     "disclaimer": "AI actions are sent as gamepad input. It can make mistakes, so avoid using it in games with other players.",
     "reload": "Reload page",
     "round": "Round {{count}}",
@@ -1606,7 +1609,7 @@
     "log": {
       "session_expired": "This tab's sign-in is no longer valid. Reload the page and sign in again.",
       "rate_limited": "Too many requests right now. Retrying shortly.",
-      "not_configured": "NUMES_API_KEY is not configured on the server.",
+      "not_configured": "Neither NUMES_API_KEY nor OPENAI_API_KEY is configured on the server.",
       "network": "Could not reach the AI server. Check your connection.",
       "bad_reply": "The AI reply could not be understood. Retrying next round.",
       "unknown_action": "The AI asked for an unsupported action, so nothing was sent.",
@@ -1621,7 +1624,12 @@
     "statFramesHint": "Frames captured",
     "statDropped": "Rejected",
     "modelSlowWarning": "This model responds slowly, so each round takes longer",
-    "statusUnavailableFallback": "Unavailable"
+    "statusUnavailableFallback": "Unavailable",
+    "providerLabel": "Provider",
+    "providers": {
+      "numes": "Numes",
+      "openai": "OpenAI (GPT)"
+    }
   },
   "collections": {
     "menuLabel": "Collection menu",
