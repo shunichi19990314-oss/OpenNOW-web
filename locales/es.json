@@ -797,7 +797,7 @@
     "logClear": "消去",
     "modelLabel": "モデル",
     "statusUnavailable": "AIサーバーの状態を取得できませんでした。ページを再読み込みしてください。",
-    "missingKey": "Ni NUMES_API_KEY ni OPENAI_API_KEY está configurada en el servidor. Consulta Ajustes → AI player.",
+    "missingKey": "Ni NUMES_API_KEY / OPENAI_API_KEY / JARVISAI_API_KEY / OPENMINDS_API_KEY / VSLLM_API_KEY / STEYG_API_KEY / GEMINI_API_KEY está configurada en el servidor. Consulta Ajustes → AI player.",
     "disclaimer": "AIの操作はゲームパッド入力として送信されます。誤操作することがあるため、対戦相手がいるゲームでは使用しないでください。",
     "reload": "ページを再読み込み",
     "round": "ラウンド {{count}}",
@@ -850,7 +850,7 @@
     "log": {
       "session_expired": "La sesión de esta pestaña ha caducado. Recarga la página e inicia sesión de nuevo.",
       "rate_limited": "Demasiadas solicitudes. Se reintentará en breve.",
-      "not_configured": "Ni NUMES_API_KEY ni OPENAI_API_KEY está configurada en el servidor.",
+      "not_configured": "Ni NUMES_API_KEY / OPENAI_API_KEY / JARVISAI_API_KEY / OPENMINDS_API_KEY / VSLLM_API_KEY / STEYG_API_KEY / GEMINI_API_KEY está configurada en el servidor.",
       "network": "No se pudo conectar con el servidor de IA. Revisa tu conexión.",
       "bad_reply": "No se pudo interpretar la respuesta de la IA. Se reintentará en la próxima ronda.",
       "unknown_action": "La IA pidió una acción no compatible, así que no se envió nada.",
@@ -866,7 +866,12 @@
     "providerLabel": "Proveedor",
     "providers": {
       "numes": "Numes",
-      "openai": "OpenAI (GPT)"
+      "openai": "OpenAI (GPT)",
+      "jarvisai": "JarvisAI",
+      "openminds": "OpenMinds",
+      "vsllm": "vsllm",
+      "steyg": "STEYG",
+      "gemini": "Gemini"
     }
   }
 }

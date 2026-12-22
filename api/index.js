@@ -58430,7 +58430,15 @@ function getExistingSession(request) {
 }
 
 // src/shared/aiPlayer.ts
-var AI_PLAYER_PROVIDERS = ["numes", "openai"];
+var AI_PLAYER_PROVIDERS = [
+  "numes",
+  "openai",
+  "jarvisai",
+  "openminds",
+  "vsllm",
+  "steyg",
+  "gemini"
+];
 function isAiPlayerProviderId(value) {
   return typeof value === "string" && AI_PLAYER_PROVIDERS.includes(value);
 }
@@ -58443,6 +58451,22 @@ var AI_PLAYER_OPENAI_SUGGESTED_MODELS = [
   "gpt-6.2-sol"
 ];
 var AI_PLAYER_OPENAI_DEFAULT_MODEL = "gpt-5.4-mini";
+var AI_PLAYER_JARVISAI_BASE_URL = "https://jarvisai.to/v1";
+var AI_PLAYER_OPENMINDS_BASE_URL = "https://openminds.one/v1";
+var AI_PLAYER_VSLLM_BASE_URL = "https://vsllm.cc/v1";
+var AI_PLAYER_STEYG_BASE_URL = "https://steyg.one/v1";
+var AI_PLAYER_GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
+var AI_PLAYER_RELAY_GPT_MODELS = ["gpt-6.1-sol", "gpt-6-astra", "gpt-6.3-astra"];
+var AI_PLAYER_JARVISAI_DEFAULT_MODEL = "gpt-6.1-sol";
+var AI_PLAYER_OPENMINDS_DEFAULT_MODEL = "gpt-6.1-sol";
+var AI_PLAYER_VSLLM_DEFAULT_MODEL = "gpt-6.3-astra";
+var AI_PLAYER_STEYG_DEFAULT_MODEL = "gpt-6.3-astra";
+var AI_PLAYER_GEMINI_DEFAULT_MODEL = "gemini-2.5-flash-lite";
+var AI_PLAYER_GEMINI_SUGGESTED_MODELS = [
+  "gemini-2.5-flash-lite",
+  "gemini-2.5-flash",
+  "gemini-2.5-pro"
+];
 var AI_PLAYER_SUGGESTED_MODELS = [
   // Fastest vision model on Numes by measured TTFT (453 ms, 2026-12-22).
   "google/gemini-2.5-flash-lite",
@@ -58456,6 +58480,15 @@ var AI_PLAYER_SUGGESTED_MODELS = [
   "dealignai/glm-5.3-flash-uncensored-fp8",
   "uniboshi/kimi-k3-abliterated-v1"
 ];
+var AI_PLAYER_SUGGESTED_MODELS_BY_PROVIDER = {
+  numes: AI_PLAYER_SUGGESTED_MODELS,
+  openai: AI_PLAYER_OPENAI_SUGGESTED_MODELS,
+  jarvisai: AI_PLAYER_RELAY_GPT_MODELS,
+  openminds: AI_PLAYER_RELAY_GPT_MODELS,
+  vsllm: ["gpt-6.3-astra", "gpt-6.1-sol", "gpt-6-astra"],
+  steyg: ["gpt-6.3-astra", "gpt-6.1-sol", "gpt-6-astra"],
+  gemini: AI_PLAYER_GEMINI_SUGGESTED_MODELS
+};
 var AI_PLAYER_VISION_MODELS = [
   "google/gemini-2.5-flash-lite",
   "qwen/qwen3.8-27b",
@@ -58466,10 +58499,11 @@ var AI_PLAYER_VISION_MODELS = [
   ...AI_PLAYER_OPENAI_SUGGESTED_MODELS
 ];
 var OPENAI_VISION_MODEL_PATTERN = /^(?:gpt-(?:4o|4\.1|5|6)|o[1-9])(?:[.-]|$)/i;
+var GEMINI_VISION_MODEL_PATTERN = /^gemini-/i;
 function modelSupportsVision(model) {
   const candidate = model.trim();
   if (AI_PLAYER_VISION_MODELS.includes(candidate)) return true;
-  return OPENAI_VISION_MODEL_PATTERN.test(candidate);
+  return OPENAI_VISION_MODEL_PATTERN.test(candidate) || GEMINI_VISION_MODEL_PATTERN.test(candidate);
 }
 var AI_PLAYER_FRAME_MAX_BYTES = 15e5;
 var AI_PLAYER_REPEAT_LIMIT = 3;
@@ -58567,24 +58601,26 @@ function readReasoningEffort(env) {
   const raw = readEnvFrom(env, "AI_PLAYER_OPENAI_REASONING_EFFORT").toLowerCase();
   return REASONING_EFFORT_VALUES.includes(raw) ? raw : void 0;
 }
+var PROVIDER_ENV = [
+  { id: "numes", keyEnv: "NUMES_API_KEY", baseEnv: "NUMES_BASE_URL", defaultBaseUrl: DEFAULT_NUMES_BASE_URL, modelEnv: "AI_PLAYER_MODEL", defaultModel: AI_PLAYER_DEFAULT_MODEL, transport: "chat" },
+  { id: "openai", keyEnv: "OPENAI_API_KEY", baseEnv: "OPENAI_BASE_URL", defaultBaseUrl: AI_PLAYER_OPENAI_BASE_URL, modelEnv: "AI_PLAYER_OPENAI_MODEL", defaultModel: AI_PLAYER_OPENAI_DEFAULT_MODEL, transport: "chat" },
+  { id: "jarvisai", keyEnv: "JARVISAI_API_KEY", baseEnv: "JARVISAI_BASE_URL", defaultBaseUrl: AI_PLAYER_JARVISAI_BASE_URL, modelEnv: "AI_PLAYER_JARVISAI_MODEL", defaultModel: AI_PLAYER_JARVISAI_DEFAULT_MODEL, transport: "responses" },
+  { id: "openminds", keyEnv: "OPENMINDS_API_KEY", baseEnv: "OPENMINDS_BASE_URL", defaultBaseUrl: AI_PLAYER_OPENMINDS_BASE_URL, modelEnv: "AI_PLAYER_OPENMINDS_MODEL", defaultModel: AI_PLAYER_OPENMINDS_DEFAULT_MODEL, transport: "responses" },
+  { id: "vsllm", keyEnv: "VSLLM_API_KEY", baseEnv: "VSLLM_BASE_URL", defaultBaseUrl: AI_PLAYER_VSLLM_BASE_URL, modelEnv: "AI_PLAYER_VSLLM_MODEL", defaultModel: AI_PLAYER_VSLLM_DEFAULT_MODEL, transport: "chat" },
+  { id: "steyg", keyEnv: "STEYG_API_KEY", baseEnv: "STEYG_BASE_URL", defaultBaseUrl: AI_PLAYER_STEYG_BASE_URL, modelEnv: "AI_PLAYER_STEYG_MODEL", defaultModel: AI_PLAYER_STEYG_DEFAULT_MODEL, transport: "responses" },
+  { id: "gemini", keyEnv: "GEMINI_API_KEY", baseEnv: "GEMINI_BASE_URL", defaultBaseUrl: AI_PLAYER_GEMINI_BASE_URL, modelEnv: "AI_PLAYER_GEMINI_MODEL", defaultModel: AI_PLAYER_GEMINI_DEFAULT_MODEL, transport: "chat" }
+];
 function resolveAiPlayerConfig(env = process.env) {
   const cap = Number.parseInt(readEnvFrom(env, "AI_PLAYER_DAILY_REQUESTS"), 10);
   return {
-    providers: [
-      {
-        id: "numes",
-        apiKey: readEnvFrom(env, "NUMES_API_KEY"),
-        baseUrl: normalizeBaseUrl(readEnvFrom(env, "NUMES_BASE_URL"), DEFAULT_NUMES_BASE_URL),
-        model: readEnvFrom(env, "AI_PLAYER_MODEL") || AI_PLAYER_DEFAULT_MODEL
-      },
-      {
-        id: "openai",
-        apiKey: readEnvFrom(env, "OPENAI_API_KEY"),
-        baseUrl: normalizeBaseUrl(readEnvFrom(env, "OPENAI_BASE_URL"), AI_PLAYER_OPENAI_BASE_URL),
-        model: readEnvFrom(env, "AI_PLAYER_OPENAI_MODEL") || AI_PLAYER_OPENAI_DEFAULT_MODEL,
-        reasoningEffort: readReasoningEffort(env)
-      }
-    ],
+    providers: PROVIDER_ENV.map((spec) => ({
+      id: spec.id,
+      apiKey: readEnvFrom(env, spec.keyEnv),
+      baseUrl: normalizeBaseUrl(readEnvFrom(env, spec.baseEnv), spec.defaultBaseUrl),
+      model: readEnvFrom(env, spec.modelEnv) || spec.defaultModel,
+      transport: spec.transport,
+      ...spec.id === "openai" ? { reasoningEffort: readReasoningEffort(env) } : {}
+    })),
     dailyRequestCap: Number.isFinite(cap) && cap > 0 ? cap : 0
   };
 }
@@ -58593,8 +58629,17 @@ function readEnvFrom(env, name) {
   return typeof value === "string" ? value.trim() : "";
 }
 function apiKeyEnvName(provider) {
-  return provider === "openai" ? "OPENAI_API_KEY" : "NUMES_API_KEY";
+  return PROVIDER_ENV.find((spec) => spec.id === provider)?.keyEnv ?? "NUMES_API_KEY";
 }
+var PROVIDER_LABELS = {
+  numes: "Numes",
+  openai: "OpenAI / GPT",
+  jarvisai: "JarvisAI",
+  openminds: "OpenMinds",
+  vsllm: "vsllm",
+  steyg: "STEYG",
+  gemini: "Gemini"
+};
 function findProvider(config, id) {
   return config.providers.find((provider) => provider.id === id);
 }
@@ -58606,7 +58651,7 @@ function defaultProvider2(config) {
   return configuredProviders(config)[0];
 }
 function suggestedModelsFor(provider) {
-  const suggested = provider.id === "openai" ? AI_PLAYER_OPENAI_SUGGESTED_MODELS : AI_PLAYER_SUGGESTED_MODELS;
+  const suggested = AI_PLAYER_SUGGESTED_MODELS_BY_PROVIDER[provider.id];
   return Array.from(/* @__PURE__ */ new Set([provider.model, ...suggested]));
 }
 function describeAiPlayerStatus(config = resolveAiPlayerConfig()) {
@@ -58719,7 +58764,7 @@ function resolveRequestProvider(requested, config) {
     if (provider && provider.apiKey.length > 0) return provider;
     throw new AiPlayerError(
       "missing_key",
-      `AI \u30D7\u30EC\u30A4\u30E4\u30FC(${requested === "openai" ? "OpenAI / GPT" : "Numes"})\u304C\u672A\u8A2D\u5B9A\u3067\u3059\u3002\u30B5\u30FC\u30D0\u30FC\u306B ${apiKeyEnvName(requested)} \u3092\u8A2D\u5B9A\u3057\u3066\u304F\u3060\u3055\u3044\u3002`,
+      `AI \u30D7\u30EC\u30A4\u30E4\u30FC(${PROVIDER_LABELS[requested]})\u304C\u672A\u8A2D\u5B9A\u3067\u3059\u3002\u30B5\u30FC\u30D0\u30FC\u306B ${apiKeyEnvName(requested)} \u3092\u8A2D\u5B9A\u3057\u3066\u304F\u3060\u3055\u3044\u3002`,
       503
     );
   }
@@ -58730,7 +58775,7 @@ function resolveRequestProvider(requested, config) {
   if (!fallback) {
     throw new AiPlayerError(
       "missing_key",
-      "AI \u30D7\u30EC\u30A4\u30E4\u30FC\u304C\u672A\u8A2D\u5B9A\u3067\u3059\u3002\u30B5\u30FC\u30D0\u30FC\u306B NUMES_API_KEY \u307E\u305F\u306F OPENAI_API_KEY \u3092\u8A2D\u5B9A\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+      "AI \u30D7\u30EC\u30A4\u30E4\u30FC\u304C\u672A\u8A2D\u5B9A\u3067\u3059\u3002\u30B5\u30FC\u30D0\u30FC\u306B NUMES_API_KEY / OPENAI_API_KEY / JARVISAI_API_KEY / OPENMINDS_API_KEY / VSLLM_API_KEY / STEYG_API_KEY / GEMINI_API_KEY \u306E\u3044\u305A\u308C\u304B\u3092\u8A2D\u5B9A\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
       503
     );
   }
@@ -58741,11 +58786,11 @@ function resolveRequestModel(requested, provider) {
     return provider.model;
   }
   const candidate = requested.trim();
-  const pattern = provider.id === "openai" ? OPENAI_MODEL_PATTERN : NUMES_MODEL_PATTERN;
+  const pattern = provider.id === "numes" ? NUMES_MODEL_PATTERN : OPENAI_MODEL_PATTERN;
   if (!pattern.test(candidate)) {
     throw new AiPlayerError(
       "invalid_response",
-      provider.id === "openai" ? "OpenAI \u306E\u30E2\u30C7\u30EB ID \u306F gpt-5.4-mini \u306E\u3088\u3046\u306A\u5F62\u5F0F\u3067\u6307\u5B9A\u3057\u3066\u304F\u3060\u3055\u3044\u3002" : "\u30E2\u30C7\u30EB ID \u306F author/model \u306E\u5F62\u5F0F\u3067\u6307\u5B9A\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+      provider.id === "numes" ? "\u30E2\u30C7\u30EB ID \u306F author/model \u306E\u5F62\u5F0F\u3067\u6307\u5B9A\u3057\u3066\u304F\u3060\u3055\u3044\u3002" : `${PROVIDER_LABELS[provider.id]} \u306E\u30E2\u30C7\u30EB ID \u306F gpt-6.1-sol \u306E\u3088\u3046\u306A\u5F62\u5F0F\u3067\u6307\u5B9A\u3057\u3066\u304F\u3060\u3055\u3044\u3002`,
       400
     );
   }
@@ -58868,6 +58913,96 @@ function buildRequestForMode(mode, model, observation, visionSupported, options 
     }
   );
 }
+function buildResponsesRequestForMode(mode, model, observation, visionSupported) {
+  const text = buildObservationText(observation);
+  const frame = visionSupported ? observation.frame?.dataUrl : void 0;
+  return {
+    model,
+    instructions: mode === "chat" ? AI_PLAYER_CHAT_SYSTEM_PROMPT : AI_PLAYER_SYSTEM_PROMPT,
+    input: [{
+      role: "user",
+      content: [
+        { type: "input_text", text },
+        ...frame ? [{ type: "input_image", image_url: frame }] : []
+      ]
+    }],
+    stream: true,
+    // Reasoning tokens share the budget; 2,000 matches the chat path's floor.
+    max_output_tokens: 2e3,
+    reasoning: { effort: "low" }
+  };
+}
+function extractResponsesText(body) {
+  let text = "";
+  let usage;
+  const readUsage = (record) => {
+    const u = record.usage;
+    if (u && typeof u === "object") {
+      const ur = u;
+      const input = Number(ur.input_tokens);
+      const output = Number(ur.output_tokens);
+      if (Number.isFinite(input)) usage = { inputTokens: input, outputTokens: output };
+    }
+  };
+  const readResponseObject = (record) => {
+    readUsage(record);
+    if (typeof record.output_text === "string" && record.output_text.trim()) {
+      return record.output_text;
+    }
+    const output = Array.isArray(record.output) ? record.output : [];
+    const parts = [];
+    for (const item of output) {
+      if (!item || typeof item !== "object") continue;
+      const content = item.content;
+      if (!Array.isArray(content)) continue;
+      for (const part of content) {
+        if (part && typeof part === "object" && typeof part.text === "string") {
+          parts.push(part.text);
+        }
+      }
+    }
+    return parts.join("");
+  };
+  const trimmed = body.trim();
+  if (trimmed.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      return { text: readResponseObject(parsed), usage };
+    } catch {
+    }
+  }
+  for (const line of body.split(/\r?\n/)) {
+    const data = line.startsWith("data:") ? line.slice(5).trim() : "";
+    if (!data || data === "[DONE]") continue;
+    let event;
+    try {
+      event = JSON.parse(data);
+    } catch {
+      continue;
+    }
+    if (event.type === "response.output_text.delta" && typeof event.delta === "string") {
+      text += event.delta;
+    } else if (event.type === "response.completed" || event.type === "response.incomplete") {
+      const response = event.response;
+      if (response && typeof response === "object") {
+        const full = readResponseObject(response);
+        if (full.trim()) text = full;
+      }
+    } else if (event.type === "error" || event.type === "response.failed") {
+      const response = event.response;
+      const detail = describeUpstreamError(
+        response && typeof response === "object" ? response : event,
+        ""
+      );
+      throw new AiPlayerError(
+        "upstream_error",
+        detail ? `AI \u30D7\u30ED\u30D0\u30A4\u30C0\u304C\u30EA\u30AF\u30A8\u30B9\u30C8\u3092\u62D2\u5426\u3057\u307E\u3057\u305F: ${detail}` : "AI \u30D7\u30ED\u30D0\u30A4\u30C0\u304C\u30EA\u30AF\u30A8\u30B9\u30C8\u3092\u62D2\u5426\u3057\u307E\u3057\u305F\u3002",
+        502
+      );
+    }
+  }
+  return { text, usage };
+}
 function describeUpstreamError(body, apiKey) {
   const readString = (value) => typeof value === "string" ? value : "";
   let detail = "";
@@ -58914,14 +59049,15 @@ async function callProvider(body, provider, fetchImpl, timeoutMs, model) {
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   let response;
   try {
-    response = await fetchImpl(`${provider.baseUrl}/chat/completions`, {
+    const isResponses = provider.transport === "responses";
+    response = await fetchImpl(`${provider.baseUrl}${isResponses ? "/responses" : "/chat/completions"}`, {
       method: "POST",
       headers: {
         // Authorization is the only place the key appears: no logging, no
         // query string, no error text.
         Authorization: `Bearer ${provider.apiKey}`,
         "Content-Type": "application/json",
-        Accept: "application/json"
+        Accept: provider.transport === "responses" ? "text/event-stream" : "application/json"
       },
       body,
       signal: controller.signal
@@ -58957,7 +59093,12 @@ async function callProvider(body, provider, fetchImpl, timeoutMs, model) {
         Number.isFinite(upstreamRetry) && upstreamRetry > 0 ? upstreamRetry : 20
       );
     }
-    const errorBody = await response.json().catch(() => null);
+    const errorText = await response.text().catch(() => "");
+    let errorBody = errorText;
+    try {
+      errorBody = JSON.parse(errorText);
+    } catch {
+    }
     const detail = describeUpstreamError(errorBody, provider.apiKey);
     const code = errorCodeForStatus(response.status);
     const head = code === "frame_too_large" ? "\u753B\u9762\u30C7\u30FC\u30BF\u304C\u5927\u304D\u3059\u304E\u308B\u305F\u3081 AI \u30D7\u30ED\u30D0\u30A4\u30C0\u306B\u62D2\u5426\u3055\u308C\u307E\u3057\u305F" : code === "budget_exceeded" ? "AI \u30D7\u30ED\u30D0\u30A4\u30C0\u306E\u6B8B\u9AD8\u304C\u4E0D\u8DB3\u3057\u3066\u3044\u307E\u3059" : "AI \u30D7\u30ED\u30D0\u30A4\u30C0\u304C\u30EA\u30AF\u30A8\u30B9\u30C8\u3092\u62D2\u5426\u3057\u307E\u3057\u305F";
@@ -58966,6 +59107,14 @@ async function callProvider(body, provider, fetchImpl, timeoutMs, model) {
       detail ? `${head} (HTTP ${response.status}): ${detail}` : `${head} (HTTP ${response.status})\u3002`,
       502
     );
+  }
+  if (provider.transport === "responses") {
+    const rawBody = await response.text();
+    const result = extractResponsesText(rawBody);
+    if (!result.text.trim()) {
+      throw new AiPlayerError("invalid_response", "AI \u30D7\u30ED\u30D0\u30A4\u30C0\u304B\u3089\u7A7A\u306E\u5FDC\u7B54\u304C\u8FD4\u308A\u307E\u3057\u305F\u3002", 502);
+    }
+    return result;
   }
   let parsed;
   try {
@@ -59006,12 +59155,15 @@ async function requestAiPlayerDecision(request, userId, deps = {}) {
     );
   }
   const visionSupported = modelSupportsVision(model);
-  const requestBody = buildRequestForMode(mode, model, observation, visionSupported, buildOptions);
+  const buildBody = (obs, vision) => JSON.stringify(
+    provider.transport === "responses" ? buildResponsesRequestForMode(mode, model, obs, vision) : buildRequestForMode(mode, model, obs, vision, buildOptions)
+  );
+  const requestBody = buildBody(observation, visionSupported);
   const hasFrame = visionSupported && Boolean(observation.frame);
   const timeoutMs = deps.timeoutMs ?? resolveRequestTimeoutMs();
   try {
     const { text, usage } = await callProvider(
-      JSON.stringify(requestBody),
+      requestBody,
       provider,
       fetchImpl,
       timeoutMs,
@@ -59021,9 +59173,9 @@ async function requestAiPlayerDecision(request, userId, deps = {}) {
   } catch (error) {
     if (!hasFrame || !(error instanceof AiPlayerError)) throw error;
     if (error.code !== "upstream_error") throw error;
-    const textOnly = buildRequestForMode(mode, model, { ...observation, frame: void 0 }, false, buildOptions);
+    const textOnly = buildBody({ ...observation, frame: void 0 }, false);
     const { text, usage } = await callProvider(
-      JSON.stringify(textOnly),
+      textOnly,
       provider,
       fetchImpl,
       timeoutMs,

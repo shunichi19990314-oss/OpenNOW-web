@@ -866,7 +866,12 @@
     "providerLabel": "Furnizor",
     "providers": {
       "numes": "Numes",
-      "openai": "OpenAI (GPT)"
+      "openai": "OpenAI (GPT)",
+      "jarvisai": "JarvisAI",
+      "openminds": "OpenMinds",
+      "vsllm": "vsllm",
+      "steyg": "STEYG",
+      "gemini": "Gemini"
     }
   }
 }

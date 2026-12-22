@@ -18,11 +18,17 @@
  *   AI_PLAYER_OPENAI_MODEL gpt-5.4-mini          (optional override)
  *   AI_PLAYER_OPENAI_REASONING_EFFORT low        (optional: none/minimal/low/medium/high/xhigh)
  *
+ *   JARVISAI_API_KEY / OPENMINDS_API_KEY / STEYG_API_KEY
+ *                                                (GPT relays, Responses API + streaming)
+ *   VSLLM_API_KEY                                (GPT relay, chat completions)
+ *   GEMINI_API_KEY                               (Gemini, OpenAI-compatible chat)
+ *   Each also takes AI_PLAYER_<PROVIDER>_MODEL and <PROVIDER>_BASE_URL overrides.
+ *
  *   AI_PLAYER_DAILY_REQUESTS  0                  (per-user/day cap, 0 = off)
  *   AI_PLAYER_TIMEOUT_MS      60000              (per-request deadline)
  *
- * Either key is enough to enable the feature; with both set, Numes stays the
- * default provider and the panel lets the visitor switch to GPT.
+ * Any one key is enough to enable the feature; with several set, Numes stays
+ * the default provider and the panel lets the visitor switch.
  */
 import {
   AI_PLAYER_CHAT_SYSTEM_PROMPT,
@@ -36,9 +42,18 @@ import {
   AI_PLAYER_FRAME_MAX_BYTES,
   AI_PLAYER_OPENAI_BASE_URL,
   AI_PLAYER_OPENAI_DEFAULT_MODEL,
-  AI_PLAYER_OPENAI_SUGGESTED_MODELS,
+  AI_PLAYER_GEMINI_BASE_URL,
+  AI_PLAYER_GEMINI_DEFAULT_MODEL,
+  AI_PLAYER_JARVISAI_BASE_URL,
+  AI_PLAYER_JARVISAI_DEFAULT_MODEL,
+  AI_PLAYER_OPENMINDS_BASE_URL,
+  AI_PLAYER_OPENMINDS_DEFAULT_MODEL,
   AI_PLAYER_PROVIDERS,
-  AI_PLAYER_SUGGESTED_MODELS,
+  AI_PLAYER_STEYG_BASE_URL,
+  AI_PLAYER_STEYG_DEFAULT_MODEL,
+  AI_PLAYER_SUGGESTED_MODELS_BY_PROVIDER,
+  AI_PLAYER_VSLLM_BASE_URL,
+  AI_PLAYER_VSLLM_DEFAULT_MODEL,
   isAiPlayerProviderId,
   modelSupportsVision,
   type AiChatMessage,
@@ -118,6 +133,11 @@ export interface AiPlayerProviderConfig {
   model: string;
   /** OpenAI only: value of `reasoning_effort` to send for thinking models. */
   reasoningEffort?: ReasoningEffort;
+  /**
+   * Wire protocol. JarvisAI / OpenMinds / STEYG only accept the Responses
+   * API with streaming; everything else speaks chat completions.
+   */
+  transport?: "chat" | "responses";
 }
 
 export interface AiPlayerConfig {
@@ -143,24 +163,35 @@ function readReasoningEffort(env: NodeJS.ProcessEnv): ReasoningEffort | undefine
  * Called per request rather than cached at import time so a deploy-time env
  * change does not require a code change, and so tests can inject a value.
  */
+const PROVIDER_ENV: ReadonlyArray<{
+  id: AiPlayerProviderId;
+  keyEnv: string;
+  baseEnv: string;
+  defaultBaseUrl: string;
+  modelEnv: string;
+  defaultModel: string;
+  transport: "chat" | "responses";
+}> = [
+  { id: "numes", keyEnv: "NUMES_API_KEY", baseEnv: "NUMES_BASE_URL", defaultBaseUrl: DEFAULT_NUMES_BASE_URL, modelEnv: "AI_PLAYER_MODEL", defaultModel: AI_PLAYER_DEFAULT_MODEL, transport: "chat" },
+  { id: "openai", keyEnv: "OPENAI_API_KEY", baseEnv: "OPENAI_BASE_URL", defaultBaseUrl: AI_PLAYER_OPENAI_BASE_URL, modelEnv: "AI_PLAYER_OPENAI_MODEL", defaultModel: AI_PLAYER_OPENAI_DEFAULT_MODEL, transport: "chat" },
+  { id: "jarvisai", keyEnv: "JARVISAI_API_KEY", baseEnv: "JARVISAI_BASE_URL", defaultBaseUrl: AI_PLAYER_JARVISAI_BASE_URL, modelEnv: "AI_PLAYER_JARVISAI_MODEL", defaultModel: AI_PLAYER_JARVISAI_DEFAULT_MODEL, transport: "responses" },
+  { id: "openminds", keyEnv: "OPENMINDS_API_KEY", baseEnv: "OPENMINDS_BASE_URL", defaultBaseUrl: AI_PLAYER_OPENMINDS_BASE_URL, modelEnv: "AI_PLAYER_OPENMINDS_MODEL", defaultModel: AI_PLAYER_OPENMINDS_DEFAULT_MODEL, transport: "responses" },
+  { id: "vsllm", keyEnv: "VSLLM_API_KEY", baseEnv: "VSLLM_BASE_URL", defaultBaseUrl: AI_PLAYER_VSLLM_BASE_URL, modelEnv: "AI_PLAYER_VSLLM_MODEL", defaultModel: AI_PLAYER_VSLLM_DEFAULT_MODEL, transport: "chat" },
+  { id: "steyg", keyEnv: "STEYG_API_KEY", baseEnv: "STEYG_BASE_URL", defaultBaseUrl: AI_PLAYER_STEYG_BASE_URL, modelEnv: "AI_PLAYER_STEYG_MODEL", defaultModel: AI_PLAYER_STEYG_DEFAULT_MODEL, transport: "responses" },
+  { id: "gemini", keyEnv: "GEMINI_API_KEY", baseEnv: "GEMINI_BASE_URL", defaultBaseUrl: AI_PLAYER_GEMINI_BASE_URL, modelEnv: "AI_PLAYER_GEMINI_MODEL", defaultModel: AI_PLAYER_GEMINI_DEFAULT_MODEL, transport: "chat" },
+];
+
 export function resolveAiPlayerConfig(env: NodeJS.ProcessEnv = process.env): AiPlayerConfig {
   const cap = Number.parseInt(readEnvFrom(env, "AI_PLAYER_DAILY_REQUESTS"), 10);
   return {
-    providers: [
-      {
-        id: "numes",
-        apiKey: readEnvFrom(env, "NUMES_API_KEY"),
-        baseUrl: normalizeBaseUrl(readEnvFrom(env, "NUMES_BASE_URL"), DEFAULT_NUMES_BASE_URL),
-        model: readEnvFrom(env, "AI_PLAYER_MODEL") || AI_PLAYER_DEFAULT_MODEL,
-      },
-      {
-        id: "openai",
-        apiKey: readEnvFrom(env, "OPENAI_API_KEY"),
-        baseUrl: normalizeBaseUrl(readEnvFrom(env, "OPENAI_BASE_URL"), AI_PLAYER_OPENAI_BASE_URL),
-        model: readEnvFrom(env, "AI_PLAYER_OPENAI_MODEL") || AI_PLAYER_OPENAI_DEFAULT_MODEL,
-        reasoningEffort: readReasoningEffort(env),
-      },
-    ],
+    providers: PROVIDER_ENV.map((spec) => ({
+      id: spec.id,
+      apiKey: readEnvFrom(env, spec.keyEnv),
+      baseUrl: normalizeBaseUrl(readEnvFrom(env, spec.baseEnv), spec.defaultBaseUrl),
+      model: readEnvFrom(env, spec.modelEnv) || spec.defaultModel,
+      transport: spec.transport,
+      ...(spec.id === "openai" ? { reasoningEffort: readReasoningEffort(env) } : {}),
+    })),
     dailyRequestCap: Number.isFinite(cap) && cap > 0 ? cap : 0,
   };
 }
@@ -172,8 +203,18 @@ function readEnvFrom(env: NodeJS.ProcessEnv, name: string): string {
 
 /** The key each provider reads from the environment, for error messages. */
 function apiKeyEnvName(provider: AiPlayerProviderId): string {
-  return provider === "openai" ? "OPENAI_API_KEY" : "NUMES_API_KEY";
+  return PROVIDER_ENV.find((spec) => spec.id === provider)?.keyEnv ?? "NUMES_API_KEY";
 }
+
+const PROVIDER_LABELS: Readonly<Record<AiPlayerProviderId, string>> = {
+  numes: "Numes",
+  openai: "OpenAI / GPT",
+  jarvisai: "JarvisAI",
+  openminds: "OpenMinds",
+  vsllm: "vsllm",
+  steyg: "STEYG",
+  gemini: "Gemini",
+};
 
 function findProvider(config: AiPlayerConfig, id: AiPlayerProviderId): AiPlayerProviderConfig | undefined {
   return config.providers.find((provider) => provider.id === id);
@@ -194,7 +235,7 @@ function defaultProvider(config: AiPlayerConfig): AiPlayerProviderConfig | undef
 
 /** Models the picker may offer for `provider`: its default plus the suggestions. */
 function suggestedModelsFor(provider: AiPlayerProviderConfig): string[] {
-  const suggested = provider.id === "openai" ? AI_PLAYER_OPENAI_SUGGESTED_MODELS : AI_PLAYER_SUGGESTED_MODELS;
+  const suggested = AI_PLAYER_SUGGESTED_MODELS_BY_PROVIDER[provider.id];
   return Array.from(new Set([provider.model, ...suggested]));
 }
 
@@ -367,7 +408,7 @@ export function resolveRequestProvider(requested: unknown, config: AiPlayerConfi
     if (provider && provider.apiKey.length > 0) return provider;
     throw new AiPlayerError(
       "missing_key",
-      `AI プレイヤー(${requested === "openai" ? "OpenAI / GPT" : "Numes"})が未設定です。`
+      `AI プレイヤー(${PROVIDER_LABELS[requested]})が未設定です。`
         + `サーバーに ${apiKeyEnvName(requested)} を設定してください。`,
       503,
     );
@@ -379,7 +420,7 @@ export function resolveRequestProvider(requested: unknown, config: AiPlayerConfi
   if (!fallback) {
     throw new AiPlayerError(
       "missing_key",
-      "AI プレイヤーが未設定です。サーバーに NUMES_API_KEY または OPENAI_API_KEY を設定してください。",
+      "AI プレイヤーが未設定です。サーバーに NUMES_API_KEY / OPENAI_API_KEY / JARVISAI_API_KEY / OPENMINDS_API_KEY / VSLLM_API_KEY / STEYG_API_KEY / GEMINI_API_KEY のいずれかを設定してください。",
       503,
     );
   }
@@ -397,13 +438,13 @@ export function resolveRequestModel(requested: unknown, provider: AiPlayerProvid
     return provider.model;
   }
   const candidate = requested.trim();
-  const pattern = provider.id === "openai" ? OPENAI_MODEL_PATTERN : NUMES_MODEL_PATTERN;
+  const pattern = provider.id === "numes" ? NUMES_MODEL_PATTERN : OPENAI_MODEL_PATTERN;
   if (!pattern.test(candidate)) {
     throw new AiPlayerError(
       "invalid_response",
-      provider.id === "openai"
-        ? "OpenAI のモデル ID は gpt-5.4-mini のような形式で指定してください。"
-        : "モデル ID は author/model の形式で指定してください。",
+      provider.id === "numes"
+        ? "モデル ID は author/model の形式で指定してください。"
+        : `${PROVIDER_LABELS[provider.id]} のモデル ID は gpt-6.1-sol のような形式で指定してください。`,
       400,
     );
   }
@@ -613,6 +654,135 @@ export function buildRequestForMode(
   );
 }
 
+export interface ResponsesRequest {
+  model: string;
+  instructions: string;
+  input: Array<{
+    role: "user";
+    content: Array<
+      | { type: "input_text"; text: string }
+      | { type: "input_image"; image_url: string }
+    >;
+  }>;
+  stream: true;
+  max_output_tokens: number;
+  reasoning: { effort: "low" };
+}
+
+/**
+ * Builds a Responses API request (JarvisAI / OpenMinds / STEYG).
+ *
+ * Those relays reject chat completions and require streaming, so the shape
+ * differs: system prompt in `instructions`, the frame as an `input_image`
+ * part. Reasoning is pinned low — a round wants a tiny JSON decision fast.
+ */
+export function buildResponsesRequestForMode(
+  mode: AiPlayerMode,
+  model: string,
+  observation: AiPlayerObservation,
+  visionSupported: boolean,
+): ResponsesRequest {
+  const text = buildObservationText(observation);
+  const frame = visionSupported ? observation.frame?.dataUrl : undefined;
+  return {
+    model,
+    instructions: mode === "chat" ? AI_PLAYER_CHAT_SYSTEM_PROMPT : AI_PLAYER_SYSTEM_PROMPT,
+    input: [{
+      role: "user",
+      content: [
+        { type: "input_text", text },
+        ...(frame ? [{ type: "input_image" as const, image_url: frame }] : []),
+      ],
+    }],
+    stream: true,
+    // Reasoning tokens share the budget; 2,000 matches the chat path's floor.
+    max_output_tokens: 2_000,
+    reasoning: { effort: "low" },
+  };
+}
+
+/**
+ * Extracts assistant text (and usage) from a Responses API payload.
+ *
+ * Handles both shapes the relays return: a streamed SSE body
+ * (`response.output_text.delta` events, ending in `response.completed`) and a
+ * plain JSON response object (`output[].content[].text` / `output_text`).
+ * Returns empty text when nothing usable is present.
+ */
+export function extractResponsesText(body: string): UpstreamResult {
+  let text = "";
+  let usage: UpstreamResult["usage"];
+  const readUsage = (record: Record<string, unknown>): void => {
+    const u = record.usage;
+    if (u && typeof u === "object") {
+      const ur = u as Record<string, unknown>;
+      const input = Number(ur.input_tokens);
+      const output = Number(ur.output_tokens);
+      if (Number.isFinite(input)) usage = { inputTokens: input, outputTokens: output };
+    }
+  };
+  const readResponseObject = (record: Record<string, unknown>): string => {
+    readUsage(record);
+    if (typeof record.output_text === "string" && record.output_text.trim()) {
+      return record.output_text;
+    }
+    const output = Array.isArray(record.output) ? record.output : [];
+    const parts: string[] = [];
+    for (const item of output) {
+      if (!item || typeof item !== "object") continue;
+      const content = (item as Record<string, unknown>).content;
+      if (!Array.isArray(content)) continue;
+      for (const part of content) {
+        if (part && typeof part === "object"
+          && typeof (part as Record<string, unknown>).text === "string") {
+          parts.push((part as Record<string, unknown>).text as string);
+        }
+      }
+    }
+    return parts.join("");
+  };
+
+  const trimmed = body.trim();
+  if (trimmed.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(trimmed) as Record<string, unknown>;
+      return { text: readResponseObject(parsed), usage };
+    } catch {
+      // Fall through to SSE parsing.
+    }
+  }
+  for (const line of body.split(/\r?\n/)) {
+    const data = line.startsWith("data:") ? line.slice(5).trim() : "";
+    if (!data || data === "[DONE]") continue;
+    let event: Record<string, unknown>;
+    try {
+      event = JSON.parse(data) as Record<string, unknown>;
+    } catch {
+      continue;
+    }
+    if (event.type === "response.output_text.delta" && typeof event.delta === "string") {
+      text += event.delta;
+    } else if (event.type === "response.completed" || event.type === "response.incomplete") {
+      const response = event.response;
+      if (response && typeof response === "object") {
+        const full = readResponseObject(response as Record<string, unknown>);
+        if (full.trim()) text = full;
+      }
+    } else if (event.type === "error" || event.type === "response.failed") {
+      const response = event.response;
+      const detail = describeUpstreamError(
+        response && typeof response === "object" ? response : event, "",
+      );
+      throw new AiPlayerError(
+        "upstream_error",
+        detail ? `AI プロバイダがリクエストを拒否しました: ${detail}` : "AI プロバイダがリクエストを拒否しました。",
+        502,
+      );
+    }
+  }
+  return { text, usage };
+}
+
 export interface DecideDependencies {
   fetchImpl?: typeof fetch;
   now?: () => number;
@@ -697,14 +867,15 @@ async function callProvider(
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   let response: Response;
   try {
-    response = await fetchImpl(`${provider.baseUrl}/chat/completions`, {
+    const isResponses = provider.transport === "responses";
+    response = await fetchImpl(`${provider.baseUrl}${isResponses ? "/responses" : "/chat/completions"}`, {
       method: "POST",
       headers: {
         // Authorization is the only place the key appears: no logging, no
         // query string, no error text.
         Authorization: `Bearer ${provider.apiKey}`,
         "Content-Type": "application/json",
-        Accept: "application/json",
+        Accept: provider.transport === "responses" ? "text/event-stream" : "application/json",
       },
       body,
       signal: controller.signal,
@@ -744,7 +915,9 @@ async function callProvider(
     }
     // The provider names the field it rejected; without that line a 400 is
     // indistinguishable from any other 400 and cannot be fixed.
-    const errorBody = await response.json().catch(() => null);
+    const errorText = await response.text().catch(() => "");
+    let errorBody: unknown = errorText;
+    try { errorBody = JSON.parse(errorText); } catch { /* plain text / SSE */ }
     const detail = describeUpstreamError(errorBody, provider.apiKey);
     const code = errorCodeForStatus(response.status);
     const head = code === "frame_too_large"
@@ -759,6 +932,16 @@ async function callProvider(
         : `${head} (HTTP ${response.status})。`,
       502,
     );
+  }
+
+  if (provider.transport === "responses") {
+    // Streamed SSE (or a plain JSON response object from some relays).
+    const rawBody = await response.text();
+    const result = extractResponsesText(rawBody);
+    if (!result.text.trim()) {
+      throw new AiPlayerError("invalid_response", "AI プロバイダから空の応答が返りました。", 502);
+    }
+    return result;
   }
 
   let parsed: unknown;
@@ -824,13 +1007,18 @@ export async function requestAiPlayerDecision(
   }
 
   const visionSupported = modelSupportsVision(model);
-  const requestBody = buildRequestForMode(mode, model, observation, visionSupported, buildOptions);
+  const buildBody = (obs: AiPlayerObservation, vision: boolean): string => JSON.stringify(
+    provider.transport === "responses"
+      ? buildResponsesRequestForMode(mode, model, obs, vision)
+      : buildRequestForMode(mode, model, obs, vision, buildOptions),
+  );
+  const requestBody = buildBody(observation, visionSupported);
   const hasFrame = visionSupported && Boolean(observation.frame);
   const timeoutMs = deps.timeoutMs ?? resolveRequestTimeoutMs();
 
   try {
     const { text, usage } = await callProvider(
-      JSON.stringify(requestBody), provider, fetchImpl, timeoutMs, model,
+      requestBody, provider, fetchImpl, timeoutMs, model,
     );
     // The client parses and validates the JSON shape (it owns the action table);
     // here only the raw text travels back, with usage for the UI.
@@ -842,9 +1030,9 @@ export async function requestAiPlayerDecision(
     // flag tells the UI to say so instead of silently going blind.
     if (!hasFrame || !(error instanceof AiPlayerError)) throw error;
     if (error.code !== "upstream_error") throw error;
-    const textOnly = buildRequestForMode(mode, model, { ...observation, frame: undefined }, false, buildOptions);
+    const textOnly = buildBody({ ...observation, frame: undefined }, false);
     const { text, usage } = await callProvider(
-      JSON.stringify(textOnly), provider, fetchImpl, timeoutMs, model,
+      textOnly, provider, fetchImpl, timeoutMs, model,
     );
     return { raw: text, usage, droppedFrame: true };
   }

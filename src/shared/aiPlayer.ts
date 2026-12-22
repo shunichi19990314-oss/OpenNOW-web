@@ -115,12 +115,16 @@ export interface AiPlayerDecideResponse {
  *
  * `numes` — the operator's Numes account (free models by default).
  * `openai` — OpenAI's API (GPT models), used when `OPENAI_API_KEY` is set.
+ * `jarvisai` / `openminds` / `steyg` — GPT relays that only speak the
+ *   Responses API (streaming), enabled by their `*_API_KEY` env vars.
+ * `vsllm` — GPT relay over chat completions.
+ * `gemini` — Google Gemini via its OpenAI-compatible chat endpoint.
  *
- * Both speak the OpenAI chat-completions shape, so the transport is shared and
- * only the credentials, base URL, model ids and the parameters GPT rejects
- * differ.
+ * A provider is only offered when its key is set on the server; the transport
+ * (chat completions vs Responses) is the server proxy's concern.
  */
-export type AiPlayerProviderId = "numes" | "openai";
+export type AiPlayerProviderId =
+  | "numes" | "openai" | "jarvisai" | "openminds" | "vsllm" | "steyg" | "gemini";
 
 /** A selectable model, with the provider it belongs to. */
 export interface AiPlayerModelOption {
@@ -222,7 +226,9 @@ export const AI_PLAYER_STATUS_PATH = "/api/ai/status";
 export const AI_PLAYER_MODELS_PATH = "/api/ai/models";
 
 /** Providers the AI player can talk to, in preference order. */
-export const AI_PLAYER_PROVIDERS: readonly AiPlayerProviderId[] = ["numes", "openai"];
+export const AI_PLAYER_PROVIDERS: readonly AiPlayerProviderId[] = [
+  "numes", "openai", "jarvisai", "openminds", "vsllm", "steyg", "gemini",
+];
 
 export function isAiPlayerProviderId(value: unknown): value is AiPlayerProviderId {
   return typeof value === "string" && (AI_PLAYER_PROVIDERS as readonly string[]).includes(value);
@@ -252,6 +258,26 @@ export const AI_PLAYER_OPENAI_SUGGESTED_MODELS = [
 /** Model used for OpenAI when neither `AI_PLAYER_OPENAI_MODEL` nor `OPENAI_MODEL` is set. */
 export const AI_PLAYER_OPENAI_DEFAULT_MODEL = "gpt-5.4-mini";
 
+/** Relay / Gemini endpoints and models. Bare model ids (no `author/` prefix). */
+export const AI_PLAYER_JARVISAI_BASE_URL = "https://jarvisai.to/v1";
+export const AI_PLAYER_OPENMINDS_BASE_URL = "https://openminds.one/v1";
+export const AI_PLAYER_VSLLM_BASE_URL = "https://vsllm.cc/v1";
+export const AI_PLAYER_STEYG_BASE_URL = "https://steyg.one/v1";
+export const AI_PLAYER_GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
+
+/** GPT models the JarvisAI / OpenMinds relays expose. */
+export const AI_PLAYER_RELAY_GPT_MODELS = ["gpt-6.1-sol", "gpt-6-astra", "gpt-6.3-astra"] as const;
+export const AI_PLAYER_JARVISAI_DEFAULT_MODEL = "gpt-6.1-sol";
+export const AI_PLAYER_OPENMINDS_DEFAULT_MODEL = "gpt-6.1-sol";
+export const AI_PLAYER_VSLLM_DEFAULT_MODEL = "gpt-6.3-astra";
+export const AI_PLAYER_STEYG_DEFAULT_MODEL = "gpt-6.3-astra";
+export const AI_PLAYER_GEMINI_DEFAULT_MODEL = "gemini-2.5-flash-lite";
+export const AI_PLAYER_GEMINI_SUGGESTED_MODELS = [
+  "gemini-2.5-flash-lite",
+  "gemini-2.5-flash",
+  "gemini-2.5-pro",
+] as const;
+
 /**
  * Models the settings UI offers.
  *
@@ -271,6 +297,19 @@ export const AI_PLAYER_SUGGESTED_MODELS = [
   "dealignai/glm-5.3-flash-uncensored-fp8",
   "uniboshi/kimi-k3-abliterated-v1",
 ] as const;
+
+/** Picker suggestions per provider (the provider default is added by the server). */
+export const AI_PLAYER_SUGGESTED_MODELS_BY_PROVIDER: Readonly<
+  Record<AiPlayerProviderId, readonly string[]>
+> = {
+  numes: AI_PLAYER_SUGGESTED_MODELS,
+  openai: AI_PLAYER_OPENAI_SUGGESTED_MODELS,
+  jarvisai: AI_PLAYER_RELAY_GPT_MODELS,
+  openminds: AI_PLAYER_RELAY_GPT_MODELS,
+  vsllm: ["gpt-6.3-astra", "gpt-6.1-sol", "gpt-6-astra"],
+  steyg: ["gpt-6.3-astra", "gpt-6.1-sol", "gpt-6-astra"],
+  gemini: AI_PLAYER_GEMINI_SUGGESTED_MODELS,
+};
 
 /**
  * Models known to accept image input, so the UI can warn before spending.
@@ -296,6 +335,8 @@ export const AI_PLAYER_VISION_MODELS = [
  * (an operator pinning a newer model via `AI_PLAYER_OPENAI_MODEL`).
  */
 const OPENAI_VISION_MODEL_PATTERN = /^(?:gpt-(?:4o|4\.1|5|6)|o[1-9])(?:[.-]|$)/i;
+/** Gemini chat models all accept image parts on the compatible endpoint. */
+const GEMINI_VISION_MODEL_PATTERN = /^gemini-/i;
 
 /**
  * Models whose measured latency makes them a poor fit for a per-round loop.
@@ -325,7 +366,15 @@ export const AI_PLAYER_OPENAI_VISION_FALLBACK_MODEL = AI_PLAYER_OPENAI_DEFAULT_M
 
 /** Suggestion shown when the selected model cannot read images, per provider. */
 export function visionFallbackModelFor(provider: AiPlayerProviderId): string {
-  return provider === "openai" ? AI_PLAYER_OPENAI_VISION_FALLBACK_MODEL : AI_PLAYER_VISION_FALLBACK_MODEL;
+  switch (provider) {
+    case "openai": return AI_PLAYER_OPENAI_VISION_FALLBACK_MODEL;
+    case "jarvisai": return AI_PLAYER_JARVISAI_DEFAULT_MODEL;
+    case "openminds": return AI_PLAYER_OPENMINDS_DEFAULT_MODEL;
+    case "vsllm": return AI_PLAYER_VSLLM_DEFAULT_MODEL;
+    case "steyg": return AI_PLAYER_STEYG_DEFAULT_MODEL;
+    case "gemini": return AI_PLAYER_GEMINI_DEFAULT_MODEL;
+    default: return AI_PLAYER_VISION_FALLBACK_MODEL;
+  }
 }
 
 /**
@@ -339,7 +388,7 @@ export function visionFallbackModelFor(provider: AiPlayerProviderId): string {
 export function modelSupportsVision(model: string): boolean {
   const candidate = model.trim();
   if ((AI_PLAYER_VISION_MODELS as readonly string[]).includes(candidate)) return true;
-  return OPENAI_VISION_MODEL_PATTERN.test(candidate);
+  return OPENAI_VISION_MODEL_PATTERN.test(candidate) || GEMINI_VISION_MODEL_PATTERN.test(candidate);
 }
 
 /** Clamp on how long a single injected press may be held. */

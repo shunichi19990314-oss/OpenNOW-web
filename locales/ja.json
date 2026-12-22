@@ -1190,7 +1190,7 @@
       "usageLabel": "使用量の制御",
       "usageHint": "AI_PLAYER_DAILY_REQUESTS で 1 アカウントあたりの 1 日のリクエスト上限を設定できます(0 で無制限)。",
       "providersLabel": "連携プロバイダ",
-      "providersHint": "NUMES_API_KEY または OPENAI_API_KEY のどちらか一方でも設定すると AI プレイヤーが使えます。両方設定すると配信画面のパネルで切り替えられます。",
+      "providersHint": "NUMES_API_KEY / OPENAI_API_KEY / JARVISAI_API_KEY / OPENMINDS_API_KEY / VSLLM_API_KEY / STEYG_API_KEY / GEMINI_API_KEY のどちらか一方でも設定すると AI プレイヤーが使えます。両方設定すると配信画面のパネルで切り替えられます。",
       "step1Openai": "OpenAI (GPT) でキーを発行します:"
     },
     "nav": {
@@ -1556,7 +1556,7 @@
     "logClear": "消去",
     "modelLabel": "モデル",
     "statusUnavailable": "AIサーバーの状態を取得できませんでした。ページを再読み込みしてください。",
-    "missingKey": "サーバーに NUMES_API_KEY または OPENAI_API_KEY が設定されていません。設定 → AI プレイヤーを確認してください。",
+    "missingKey": "サーバーに NUMES_API_KEY / OPENAI_API_KEY / JARVISAI_API_KEY / OPENMINDS_API_KEY / VSLLM_API_KEY / STEYG_API_KEY / GEMINI_API_KEY が設定されていません。設定 → AI プレイヤーを確認してください。",
     "disclaimer": "AIの操作はゲームパッド入力として送信されます。誤操作することがあるため、対戦相手がいるゲームでは使用しないでください。",
     "reload": "ページを再読み込み",
     "round": "ラウンド {{count}}",
@@ -1609,7 +1609,7 @@
     "log": {
       "session_expired": "このタブのログイン情報が切れています。ページを再読み込みして、ログインし直してください。",
       "rate_limited": "リクエストが集中しています。少し待ってから再試行します。",
-      "not_configured": "サーバーに NUMES_API_KEY または OPENAI_API_KEY が設定されていません。",
+      "not_configured": "サーバーに NUMES_API_KEY / OPENAI_API_KEY / JARVISAI_API_KEY / OPENMINDS_API_KEY / VSLLM_API_KEY / STEYG_API_KEY / GEMINI_API_KEY が設定されていません。",
       "network": "AIサーバーに接続できませんでした。通信環境を確認してください。",
       "bad_reply": "AIの応答を解釈できませんでした。次のラウンドで再試行します。",
       "unknown_action": "AIが未対応の操作を要求したため、入力は送信しませんでした。",
@@ -1628,7 +1628,12 @@
     "providerLabel": "プロバイダ",
     "providers": {
       "numes": "Numes",
-      "openai": "OpenAI (GPT)"
+      "openai": "OpenAI (GPT)",
+      "jarvisai": "JarvisAI",
+      "openminds": "OpenMinds",
+      "vsllm": "vsllm",
+      "steyg": "STEYG",
+      "gemini": "Gemini"
     }
   },
   "collections": {

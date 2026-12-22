@@ -621,7 +621,7 @@
       "usageLabel": "Usage limits",
       "usageHint": "AI_PLAYER_DAILY_REQUESTS caps requests per account per day (0 means unlimited).",
       "providersLabel": "已接入提供商",
-      "providersHint": "设置 NUMES_API_KEY 或 OPENAI_API_KEY 其中之一即可使用 AI 玩家。两者都设置后可在面板中切换。",
+      "providersHint": "设置 NUMES_API_KEY / OPENAI_API_KEY / JARVISAI_API_KEY / OPENMINDS_API_KEY / VSLLM_API_KEY / STEYG_API_KEY / GEMINI_API_KEY 其中之一即可使用 AI 玩家。两者都设置后可在面板中切换。",
       "step1Openai": "在 OpenAI (GPT) 创建密钥："
     }
   },
@@ -797,7 +797,7 @@
     "logClear": "消去",
     "modelLabel": "モデル",
     "statusUnavailable": "AIサーバーの状態を取得できませんでした。ページを再読み込みしてください。",
-    "missingKey": "服务器未配置 NUMES_API_KEY 或 OPENAI_API_KEY。请查看 设置 → AI player。",
+    "missingKey": "服务器未配置 NUMES_API_KEY / OPENAI_API_KEY / JARVISAI_API_KEY / OPENMINDS_API_KEY / VSLLM_API_KEY / STEYG_API_KEY / GEMINI_API_KEY。请查看 设置 → AI player。",
     "disclaimer": "AIの操作はゲームパッド入力として送信されます。誤操作することがあるため、対戦相手がいるゲームでは使用しないでください。",
     "reload": "ページを再読み込み",
     "round": "ラウンド {{count}}",
@@ -850,7 +850,7 @@
     "log": {
       "session_expired": "此标签页的登录已失效。请刷新页面并重新登录。",
       "rate_limited": "请求过于频繁，稍后再试。",
-      "not_configured": "服务器未配置 NUMES_API_KEY 或 OPENAI_API_KEY。",
+      "not_configured": "服务器未配置 NUMES_API_KEY / OPENAI_API_KEY / JARVISAI_API_KEY / OPENMINDS_API_KEY / VSLLM_API_KEY / STEYG_API_KEY / GEMINI_API_KEY。",
       "network": "无法连接 AI 服务器，请检查网络。",
       "bad_reply": "无法解析 AI 的回复，将在下一回合重试。",
       "unknown_action": "AI 请求了不支持的操作，未发送输入。",
@@ -866,7 +866,12 @@
     "providerLabel": "提供商",
     "providers": {
       "numes": "Numes",
-      "openai": "OpenAI (GPT)"
+      "openai": "OpenAI (GPT)",
+      "jarvisai": "JarvisAI",
+      "openminds": "OpenMinds",
+      "vsllm": "vsllm",
+      "steyg": "STEYG",
+      "gemini": "Gemini"
     }
   }
 }

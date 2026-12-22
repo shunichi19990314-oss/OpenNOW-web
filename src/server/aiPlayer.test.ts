@@ -66,6 +66,7 @@ function fakeResponse(body: unknown, init: { status?: number; headers?: Record<s
     status,
     headers: new Headers(init.headers ?? {}),
     json: async () => body,
+    text: async () => (typeof body === "string" ? body : JSON.stringify(body)),
   } as unknown as Response;
 }
 
@@ -147,7 +148,8 @@ describe("AI player configuration", () => {
     const status = describeAiPlayerStatus(config);
     expect(status.provider).toBe("numes");
     expect(status.model).toBe("z-ai/glm-5.3");
-    expect(status.providers.every((entry) => entry.configured)).toBe(true);
+    expect(status.providers.filter((entry) => entry.configured).map((entry) => entry.provider))
+      .toEqual(["numes", "openai"]);
     const providerIds = new Set(status.models.map((model) => model.provider));
     expect(providerIds.has("numes")).toBe(true);
     expect(providerIds.has("openai")).toBe(true);
@@ -708,3 +710,112 @@ describe("chat mode", () => {
   });
 });
 
+
+describe("all-provider support", () => {
+  it("resolves every provider from its env key, with transport and defaults", () => {
+    const config = resolveAiPlayerConfig({
+      JARVISAI_API_KEY: "k1",
+      OPENMINDS_API_KEY: "k2",
+      VSLLM_API_KEY: "k3",
+      STEYG_API_KEY: "k4",
+      GEMINI_API_KEY: "k5",
+    } as NodeJS.ProcessEnv);
+    const byId = new Map(config.providers.map((p) => [p.id, p]));
+    expect(byId.get("jarvisai")).toMatchObject({
+      baseUrl: "https://jarvisai.to/v1", model: "gpt-6.1-sol", transport: "responses",
+    });
+    expect(byId.get("openminds")).toMatchObject({
+      baseUrl: "https://openminds.one/v1", model: "gpt-6.1-sol", transport: "responses",
+    });
+    expect(byId.get("vsllm")).toMatchObject({
+      baseUrl: "https://vsllm.cc/v1", model: "gpt-6.3-astra", transport: "chat",
+    });
+    expect(byId.get("steyg")).toMatchObject({
+      baseUrl: "https://steyg.one/v1", model: "gpt-6.3-astra", transport: "responses",
+    });
+    expect(byId.get("gemini")).toMatchObject({
+      baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+      model: "gemini-2.5-flash-lite", transport: "chat",
+    });
+    const status = describeAiPlayerStatus(config);
+    expect(status.providers.filter((p) => p.configured).map((p) => p.provider))
+      .toEqual(["jarvisai", "openminds", "vsllm", "steyg", "gemini"]);
+    expect(status.models.some((m) => m.provider === "gemini" && m.vision)).toBe(true);
+    expect(status.models.some((m) => m.provider === "jarvisai" && m.id === "gpt-6.3-astra")).toBe(true);
+  });
+
+  it("rejects slash model ids for bare-id providers", () => {
+    const config = resolveAiPlayerConfig({ GEMINI_API_KEY: "k" } as NodeJS.ProcessEnv);
+    const gemini = config.providers.find((p) => p.id === "gemini")!;
+    expect(resolveRequestModel("gemini-2.5-flash", gemini)).toBe("gemini-2.5-flash");
+    expect(() => resolveRequestModel("google/gemini-2.5-flash", gemini)).toThrow(AiPlayerError);
+    expect(modelSupportsVision("gemini-2.5-flash-lite")).toBe(true);
+  });
+
+  it("builds a Responses request with instructions, input_image and streaming", async () => {
+    const { buildResponsesRequestForMode } = await import("./aiPlayer");
+    const body = buildResponsesRequestForMode("auto", "gpt-6.1-sol", {
+      ...OBSERVATION,
+      frame: { dataUrl: "data:image/jpeg;base64,AAAA", width: 768, height: 432 },
+    }, true);
+    expect(body.stream).toBe(true);
+    expect(body.instructions.length).toBeGreaterThan(0);
+    expect(body.input[0].content).toContainEqual(
+      { type: "input_image", image_url: "data:image/jpeg;base64,AAAA" },
+    );
+    const textOnly = buildResponsesRequestForMode("auto", "gpt-6.1-sol", OBSERVATION, false);
+    expect(textOnly.input[0].content).toHaveLength(1);
+  });
+
+  it("parses streamed Responses SSE and plain JSON", async () => {
+    const { extractResponsesText } = await import("./aiPlayer");
+    const sse = [
+      'data: {"type":"response.output_text.delta","delta":"{\\"plan\\":\\"go\\"}"}',
+      'data: {"type":"response.completed","response":{"output_text":"{\\"plan\\":\\"go\\",\\"actions\\":[]}","usage":{"input_tokens":10,"output_tokens":5}}}',
+      "data: [DONE]",
+    ].join("\n");
+    const parsed = extractResponsesText(sse);
+    expect(parsed.text).toContain('"plan":"go"');
+    expect(parsed.usage).toEqual({ inputTokens: 10, outputTokens: 5 });
+    const json = extractResponsesText(JSON.stringify({
+      output: [{ content: [{ type: "output_text", text: "hello" }] }],
+    }));
+    expect(json.text).toBe("hello");
+  });
+
+  it("runs a round through a Responses relay and drops a refused frame", async () => {
+    const config = resolveAiPlayerConfig({ JARVISAI_API_KEY: "k" } as NodeJS.ProcessEnv);
+    const urls: string[] = [];
+    let calls = 0;
+    const fetchImpl = (async (url: string) => {
+      urls.push(String(url));
+      calls += 1;
+      if (calls === 1) {
+        return {
+          ok: false, status: 400, headers: new Headers(),
+          text: async () => '{"error":{"message":"image not supported"}}',
+          json: async () => ({ error: { message: "image not supported" } }),
+        } as unknown as Response;
+      }
+      return {
+        ok: true, status: 200, headers: new Headers(),
+        text: async () => 'data: {"type":"response.output_text.delta","delta":"{\\"plan\\":\\"ok\\",\\"actions\\":[]}"}\n',
+        json: async () => ({}),
+      } as unknown as Response;
+    }) as unknown as typeof fetch;
+    const result = await requestAiPlayerDecision(
+      {
+        provider: "jarvisai",
+        observation: {
+          ...OBSERVATION,
+          frame: { dataUrl: "data:image/jpeg;base64,AAAA", width: 768, height: 432 },
+        },
+      },
+      "user-1",
+      { config, fetchImpl },
+    );
+    expect(urls).toEqual(["https://jarvisai.to/v1/responses", "https://jarvisai.to/v1/responses"]);
+    expect(result.droppedFrame).toBe(true);
+    expect(result.raw).toContain('"plan":"ok"');
+  });
+});

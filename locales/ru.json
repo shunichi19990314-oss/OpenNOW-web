@@ -621,7 +621,7 @@
       "usageLabel": "Usage limits",
       "usageHint": "AI_PLAYER_DAILY_REQUESTS caps requests per account per day (0 means unlimited).",
       "providersLabel": "Провайдеры",
-      "providersHint": "Задайте NUMES_API_KEY или OPENAI_API_KEY — достаточно одного. Если заданы оба, их можно переключать в панели.",
+      "providersHint": "Задайте NUMES_API_KEY / OPENAI_API_KEY / JARVISAI_API_KEY / OPENMINDS_API_KEY / VSLLM_API_KEY / STEYG_API_KEY / GEMINI_API_KEY — достаточно одного. Если заданы оба, их можно переключать в панели.",
       "step1Openai": "Создайте ключ в OpenAI (GPT):"
     }
   },
@@ -866,7 +866,12 @@
     "providerLabel": "Провайдер",
     "providers": {
       "numes": "Numes",
-      "openai": "OpenAI (GPT)"
+      "openai": "OpenAI (GPT)",
+      "jarvisai": "JarvisAI",
+      "openminds": "OpenMinds",
+      "vsllm": "vsllm",
+      "steyg": "STEYG",
+      "gemini": "Gemini"
     }
   }
 }
