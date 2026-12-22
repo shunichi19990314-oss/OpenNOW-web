@@ -47,23 +47,35 @@ GitHub で Fork してから自分の Fork をデプロイするのがおすす�
 | `OPENNOW_ACCESS_SESSION_TTL_SECONDS` | (任意) `2592000` | パスワード解除を保持する秒数(既定 30 日) |
 | `OPENNOW_ORIGIN` | `https://<Railwayのドメイン>` | **手順 4 の後に**正確な公開オリジンを入れる。WebSocket の Origin 検証に使われ、不一致だとシグナリング接続が拒否される |
 | `PORT` | (設定しない) | Railway が自動注入し、アプリは `process.env.PORT` を読む |
-| `NUMES_API_KEY` | `sk-...`(任意) | AI プレイヤーを使う場合のみ。**サーバー専用**で、ブラウザには一切送られない |
+| `NUMES_API_KEY` | `sk-...`(任意) | AI プレイヤー(Numes)を使う場合。**サーバー専用**で、ブラウザには一切送られない |
+| `OPENAI_API_KEY` | `sk-...`(任意) | AI プレイヤー(OpenAI / GPT)を使う場合。**サーバー専用**。上記のどちらか一方でも有効 |
 
 ## 3.5. AI プレイヤーを有効にする(任意)
 
-Numes(<https://numes.ai>)で発行した API キーを使い、AI にゲームをプレイさせられます。
+Numes(<https://numes.ai>)または OpenAI(<https://platform.openai.com>)の API キーを使い、AI にゲームをプレイさせられます。
+**どちらか一方のキーで有効になり**、両方設定すると配信画面の AI パネルで「プロバイダ」を切り替えられます。
 
-1. <https://numes.ai/dashboard/keys> で **Create key** → 表示された `sk-...` をコピー(再表示はできません)。
-   無料モデル(Kimi K3.1 Pro / GLM 5.3 / DeepSeek V4.1 Flash など)はクレジット追加なしで試せます。
+1. キーを発行します(片方だけでも可)。
+   - Numes: <https://numes.ai/dashboard/keys> で **Create key** → `sk-...` をコピー(再表示はできません)。
+     無料モデル(Kimi K3.1 Pro / GLM 5.3 / DeepSeek V4.1 Flash など)はクレジット追加なしで試せます。
+   - OpenAI(GPT): <https://platform.openai.com/api-keys> で **Create new secret key** → `sk-...` をコピー。
 2. ホスティングの **Environment / Variables** に以下を追加します。
 
 | 変数 | 値の例 | 用途 |
 |---|---|---|
-| `NUMES_API_KEY` | `sk-...` | 必須。**サーバー側でのみ使用** |
+| `NUMES_API_KEY` | `sk-...` | Numes を使う場合。**サーバー側でのみ使用** |
 | `NUMES_BASE_URL` | `https://api.numes.ai/api/v1` | 省略可(既定値) |
-| `AI_PLAYER_MODEL` | `z-ai/glm-5.3` | 省略可。既定モデル |
+| `AI_PLAYER_MODEL` | `z-ai/glm-5.3` | 省略可。Numes の既定モデル |
+| `OPENAI_API_KEY` | `sk-...` | OpenAI(GPT)を使う場合。**サーバー側でのみ使用** |
+| `OPENAI_BASE_URL` | `https://api.openai.com/v1` | 省略可(既定値) |
+| `AI_PLAYER_OPENAI_MODEL` | `gpt-5.4-mini` | 省略可。OpenAI の既定モデル |
+| `AI_PLAYER_OPENAI_REASONING_EFFORT` | `low` | 省略可。GPT の思考モデルの推論量(`none`/`minimal`/`low`/`medium`/`high`/`xhigh`) |
 | `AI_PLAYER_DAILY_REQUESTS` | `200` | 省略可。1 アカウントあたりの 1 日上限(`0` で無制限) |
 | `AI_PLAYER_TIMEOUT_MS` | `60000` | 省略可。1 リクエストの期限(5,000〜180,000)。思考モデルは 90,000 程度を推奨 |
+
+> OpenAI の GPT-5 / GPT-6 系と o シリーズは Chat Completions で `max_tokens` と `temperature` を
+> 拒否するため、サーバーはこれらを送らず `max_completion_tokens` を使います
+> (推論トークンも同じ予算に入るため、上限は 2,000 以上に引き上げています)。
 
 3. Redeploy します。`GET /api/ai/status` が `{"configured":true,...}` を返せば有効です。
 4. 配信画面の右下に **AI** ボタンが出ます。パネルには 2 つのモードがあります。
@@ -78,7 +90,8 @@ Numes(<https://numes.ai>)で発行した API キーを使い、AI にゲーム�
 | `qwen/qwen3.8-27b` | ○ | 無料。パネルの「画面をAIに送る」で最初に案内される |
 | `dealignai/glm-5.3-flash-uncensored-fp8` | ○ | 無料 |
 | `uniboshi/kimi-k3-abliterated-v1` | ○ | 無料 |
-| `z-ai/glm-5.3`(既定) | × | text-only。**画像を付けると HTTP 400 で全ラウンド失敗する** |
+| `z-ai/glm-5.3`(Numes の既定) | × | text-only。**画像を付けると HTTP 400 で全ラウンド失敗する** |
+| `gpt-5.4-mini`(OpenAI の既定) | ○ | OpenAI の現行モデルはすべて画像入力に対応 |
 | `deepseek/deepseek-v4.1-flash` / `moonshotai/kimi-k3.1-pro` | × | text-only |
 
 > 2026-11-17 の修正: 以前は既定の `z-ai/glm-5.3` を画像対応として扱っていたため、
@@ -99,7 +112,8 @@ Numes(<https://numes.ai>)で発行した API キーを使い、AI にゲーム�
 **セキュリティ上の注意**
 
 - キーは**このアプリの画面・チャット・リポジトリに貼らないでください。** 設定画面にも入力欄はありません(サーバーの環境変数のみ)。
-- キーは Numes アカウント全体の残高に紐づきます。`AI_PLAYER_DAILY_REQUESTS` で 1 アカウントあたりの消費を抑えられます。
+- キーは Numes / OpenAI それぞれのアカウント全体の残高に紐づきます。`AI_PLAYER_DAILY_REQUESTS` で 1 アカウントあたりの消費を抑えられます。
+- OpenAI キーを設定した場合、パネルで GPT を選ぶと OpenAI に課金されます。既定は Numes のままです。
 - `/api/ai/*` は **NVIDIA ログイン済み**のセッションのみ許可されます(アクセスパスワードだけでは通りません)。
 - 課金対象のリクエストはサーバーが発行します。ブラウザは決定(計画と操作)だけを受け取ります。
 - AI の操作はゲームパッド入力として送信されます。誤操作しうるため、対戦相手がいるゲームでの使用は避けてください。

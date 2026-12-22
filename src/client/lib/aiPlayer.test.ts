@@ -297,6 +297,60 @@ describe("AI player loop", () => {
   });
 });
 
+describe("provider selection", () => {
+  it("carries the picked provider and model into the request body", async () => {
+    const bodies: Array<Record<string, unknown>> = [];
+    const post: AiPlayerPost = async (_path, body) => {
+      bodies.push(body as Record<string, unknown>);
+      return { raw: '{"plan":"go","actions":[]}' };
+    };
+    await runAiPlayerRound({
+      observation: OBSERVATION,
+      sink: { send: () => true },
+      provider: "openai",
+      model: "gpt-6.2-sol",
+      post,
+      sleep: async () => {},
+      now: () => 0,
+    });
+    expect(bodies[0].provider).toBe("openai");
+    expect(bodies[0].model).toBe("gpt-6.2-sol");
+  });
+
+  it("carries them through the loop's chat round too", async () => {
+    const paths: string[] = [];
+    const bodies: Array<Record<string, unknown>> = [];
+    const controller = new AbortController();
+    let sleeps = 0;
+    await runAiPlayerLoop({
+      sink: { send: () => true },
+      buildObservation: () => OBSERVATION,
+      options: {
+        signal: controller.signal,
+        mode: "chat",
+        instruction: "開けて",
+        provider: "openai",
+        model: "gpt-5.4-mini",
+        maxRounds: 1,
+        intervalMs: 1,
+        now: () => 0,
+        sleep: async () => {
+          sleeps += 1;
+          if (sleeps > 1) controller.abort();
+        },
+        post: async (path, body) => {
+          paths.push(path);
+          bodies.push(body as Record<string, unknown>);
+          return { raw: '{"reply":"了解","actions":[]}' };
+        },
+      },
+    });
+    expect(paths[0]).toBe("/api/ai/chat");
+    expect(bodies[0].provider).toBe("openai");
+    expect(bodies[0].model).toBe("gpt-5.4-mini");
+  });
+});
+
 describe("provider-refused frames", () => {
   it("says in Japanese that the screenshot was dropped and retried", async () => {
     const entries: Array<{ level: string; message: string; code?: string }> = [];

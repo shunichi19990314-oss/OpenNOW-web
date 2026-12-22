@@ -17,14 +17,39 @@ import {
   reserveDailyRequest,
   resolveAiPlayerConfig,
   resolveRequestModel,
+  resolveRequestProvider,
   sanitizeObservation,
 } from "./aiPlayer";
-import type { AiPlayerConfig } from "./aiPlayer";
+import type { AiPlayerConfig, AiPlayerProviderConfig } from "./aiPlayer";
 
-const CONFIG: AiPlayerConfig = {
+const NUMES: AiPlayerProviderConfig = {
+  id: "numes",
   apiKey: "sk-test-key",
   baseUrl: "https://api.numes.ai/api/v1",
   model: "z-ai/glm-5.3",
+};
+
+const OPENAI: AiPlayerProviderConfig = {
+  id: "openai",
+  apiKey: "sk-openai-test",
+  baseUrl: "https://api.openai.com/v1",
+  model: "gpt-5.4-mini",
+};
+
+const CONFIG: AiPlayerConfig = {
+  providers: [NUMES, { ...OPENAI, apiKey: "" }],
+  dailyRequestCap: 0,
+};
+
+/** Config with both providers keyed (Numes stays the default). */
+const BOTH_CONFIG: AiPlayerConfig = {
+  providers: [NUMES, OPENAI],
+  dailyRequestCap: 0,
+};
+
+/** Config with only OpenAI configured. */
+const OPENAI_ONLY_CONFIG: AiPlayerConfig = {
+  providers: [{ ...NUMES, apiKey: "" }, OPENAI],
   dailyRequestCap: 0,
 };
 
@@ -52,21 +77,80 @@ describe("AI player configuration", () => {
       AI_PLAYER_MODEL: "deepseek/deepseek-v4.1-flash",
       AI_PLAYER_DAILY_REQUESTS: "25",
     } as NodeJS.ProcessEnv);
-    expect(config.apiKey).toBe("sk-env");
+    const numes = config.providers.find((provider) => provider.id === "numes")!;
+    expect(numes.apiKey).toBe("sk-env");
     // Trailing slash removed so "/chat/completions" does not double up.
-    expect(config.baseUrl).toBe("https://proxy.example/api/v1");
-    expect(config.model).toBe("deepseek/deepseek-v4.1-flash");
+    expect(numes.baseUrl).toBe("https://proxy.example/api/v1");
+    expect(numes.model).toBe("deepseek/deepseek-v4.1-flash");
     expect(config.dailyRequestCap).toBe(25);
   });
 
-  it("defaults to Numes and reports the key as missing when unset", () => {
+  it("reads the OpenAI key, base URL, model and reasoning effort", () => {
+    const config = resolveAiPlayerConfig({
+      OPENAI_API_KEY: " sk-openai ",
+      OPENAI_BASE_URL: "https://gateway.example/v1/",
+      AI_PLAYER_OPENAI_MODEL: "gpt-6.2-sol",
+      AI_PLAYER_OPENAI_REASONING_EFFORT: "Medium",
+    } as NodeJS.ProcessEnv);
+    const openai = config.providers.find((provider) => provider.id === "openai")!;
+    expect(openai.apiKey).toBe("sk-openai");
+    expect(openai.baseUrl).toBe("https://gateway.example/v1");
+    expect(openai.model).toBe("gpt-6.2-sol");
+    expect(openai.reasoningEffort).toBe("medium");
+    // A typo must not be forwarded to the provider as an invalid enum.
+    const bad = resolveAiPlayerConfig({ AI_PLAYER_OPENAI_REASONING_EFFORT: "turbo" } as NodeJS.ProcessEnv);
+    expect(bad.providers.find((provider) => provider.id === "openai")!.reasoningEffort).toBeUndefined();
+  });
+
+  it("defaults Numes and OpenAI to their official endpoints and models", () => {
     const config = resolveAiPlayerConfig({} as NodeJS.ProcessEnv);
-    expect(config.baseUrl).toBe("https://api.numes.ai/api/v1");
+    const numes = config.providers.find((provider) => provider.id === "numes")!;
+    const openai = config.providers.find((provider) => provider.id === "openai")!;
+    expect(numes.baseUrl).toBe("https://api.numes.ai/api/v1");
+    expect(numes.model).toBe("z-ai/glm-5.3");
+    expect(openai.baseUrl).toBe("https://api.openai.com/v1");
+    expect(openai.model).toBe("gpt-5.4-mini");
+  });
+
+  it("reports the key as missing when neither provider is keyed", () => {
+    const config = resolveAiPlayerConfig({} as NodeJS.ProcessEnv);
     const status = describeAiPlayerStatus(config);
     expect(status.configured).toBe(false);
     expect(status.reason).toBe("missing_key");
     // The status payload is served to the browser: it must never carry secrets.
     expect(JSON.stringify(status)).not.toContain("apiKey");
+    expect(JSON.stringify(status)).not.toContain("sk-");
+  });
+
+  it("is configured by an OpenAI key alone and lists GPT models", () => {
+    const config = resolveAiPlayerConfig({ OPENAI_API_KEY: "sk-openai" } as NodeJS.ProcessEnv);
+    const status = describeAiPlayerStatus(config);
+    expect(status.configured).toBe(true);
+    expect(status.provider).toBe("openai");
+    expect(status.model).toBe("gpt-5.4-mini");
+    expect(status.baseUrl).toBe("https://api.openai.com/v1");
+    expect(status.vision).toBe(true);
+    const providers = Object.fromEntries(status.providers.map((entry) => [entry.provider, entry]));
+    expect(providers.numes.configured).toBe(false);
+    expect(providers.openai.configured).toBe(true);
+    // Only offered models come back, and every one of them can read images.
+    expect(status.models.map((model) => model.id)).toContain("gpt-5.4-mini");
+    expect(status.models.every((model) => model.provider === "openai")).toBe(true);
+    expect(status.models.every((model) => model.vision)).toBe(true);
+  });
+
+  it("keeps Numes as the default when both keys are set, and offers both model lists", () => {
+    const config = resolveAiPlayerConfig({
+      NUMES_API_KEY: "sk-numes",
+      OPENAI_API_KEY: "sk-openai",
+    } as NodeJS.ProcessEnv);
+    const status = describeAiPlayerStatus(config);
+    expect(status.provider).toBe("numes");
+    expect(status.model).toBe("z-ai/glm-5.3");
+    expect(status.providers.every((entry) => entry.configured)).toBe(true);
+    const providerIds = new Set(status.models.map((model) => model.provider));
+    expect(providerIds.has("numes")).toBe(true);
+    expect(providerIds.has("openai")).toBe(true);
   });
 
   it("treats a negative or unparsable cap as unlimited", () => {
@@ -98,18 +182,62 @@ describe("AI player request validation", () => {
   });
 
   it("accepts author/model ids and refuses anything else", () => {
-    expect(resolveRequestModel("deepseek/deepseek-v4.1-flash", CONFIG)).toBe("deepseek/deepseek-v4.1-flash");
-    expect(resolveRequestModel(undefined, CONFIG)).toBe(CONFIG.model);
+    expect(resolveRequestModel("deepseek/deepseek-v4.1-flash", NUMES)).toBe("deepseek/deepseek-v4.1-flash");
+    expect(resolveRequestModel(undefined, NUMES)).toBe(NUMES.model);
     // A URL or a path traversal must not be passable as a model id.
     for (const bad of ["https://evil.example/x", "..", "../admin", "model only", "a/b/c"]) {
-      expect(() => resolveRequestModel(bad, CONFIG)).toThrow(AiPlayerError);
+      expect(() => resolveRequestModel(bad, NUMES)).toThrow(AiPlayerError);
     }
+  });
+
+  it("accepts bare GPT model ids on OpenAI and refuses Numes-style ones", () => {
+    expect(resolveRequestModel("gpt-5.4-mini", OPENAI)).toBe("gpt-5.4-mini");
+    expect(resolveRequestModel(undefined, OPENAI)).toBe(OPENAI.model);
+    // `author/model` is a Numes id; OpenAI must not receive one.
+    for (const bad of ["z-ai/glm-5.3", "https://evil.example/x", "..", "model only"]) {
+      expect(() => resolveRequestModel(bad, OPENAI)).toThrow(AiPlayerError);
+    }
+  });
+
+  it("picks the provider from the request and refuses one without a key", () => {
+    expect(resolveRequestProvider("openai", BOTH_CONFIG).id).toBe("openai");
+    expect(resolveRequestProvider(undefined, BOTH_CONFIG).id).toBe("numes");
+    expect(resolveRequestProvider(undefined, OPENAI_ONLY_CONFIG).id).toBe("openai");
+    // A provider whose key is missing must say which variable is unset, not
+    // fall through to the other provider's key.
+    expect(() => resolveRequestProvider("openai", CONFIG)).toThrow(/OPENAI_API_KEY/);
+    expect(() => resolveRequestProvider("numes", OPENAI_ONLY_CONFIG)).toThrow(/NUMES_API_KEY/);
+    expect(() => resolveRequestProvider("evil", BOTH_CONFIG)).toThrow(AiPlayerError);
   });
 
   it("builds a bounded chat request", () => {
     const request = buildChatCompletionRequest("z-ai/glm-5.3", [{ role: "user", content: "hi" }]);
     expect(request.model).toBe("z-ai/glm-5.3");
     expect(request.max_tokens).toBe(400);
+  });
+
+  it("uses OpenAI parameter names and drops the controls reasoning models reject", () => {
+    const messages = [{ role: "user" as const, content: "hi" }];
+    // GPT-5/GPT-6 reject max_tokens and temperature on Chat Completions.
+    const reasoning = buildChatCompletionRequest("gpt-5.4-mini", messages, { providerId: "openai" });
+    expect(reasoning.max_tokens).toBeUndefined();
+    expect(reasoning.temperature).toBeUndefined();
+    // Reasoning tokens share the budget, so it is raised above the Numes cap.
+    expect(reasoning.max_completion_tokens).toBeGreaterThanOrEqual(2_000);
+    expect(reasoning.reasoning_effort).toBeUndefined();
+
+    // An explicit effort other than the default is forwarded.
+    const withEffort = buildChatCompletionRequest("gpt-6.2-sol", messages, {
+      providerId: "openai",
+      reasoningEffort: "high",
+    });
+    expect(withEffort.reasoning_effort).toBe("high");
+
+    // Older non-reasoning GPT models still take temperature.
+    const legacy = buildChatCompletionRequest("gpt-4.1-mini", messages, { providerId: "openai" });
+    expect(legacy.temperature).toBe(0.3);
+    expect(legacy.max_completion_tokens).toBe(400);
+    expect(legacy.max_tokens).toBeUndefined();
   });
 });
 
@@ -178,12 +306,76 @@ describe("AI player proxy round trip", () => {
     expect(String(init.body)).not.toContain("sk-test-key");
   });
 
+  it("routes a GPT round to OpenAI with the OpenAI key and parameter shape", async () => {
+    const fetchImpl = vi.fn(async () => fakeResponse({
+      choices: [{ message: { content: '{"plan":"open door","actions":[{"action":"a"}]}' } }],
+      usage: { prompt_tokens: 5, completion_tokens: 3 },
+    }));
+
+    const result = await requestAiPlayerDecision(
+      { observation: OBSERVATION, provider: "openai", model: "gpt-6.2-sol" },
+      "user-openai",
+      { fetchImpl: fetchImpl as unknown as typeof fetch, config: BOTH_CONFIG, now: () => 0 },
+    );
+
+    expect(result.raw).toContain("open door");
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://api.openai.com/v1/chat/completions");
+    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer sk-openai-test");
+    const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+    expect(body.model).toBe("gpt-6.2-sol");
+    expect(body.max_completion_tokens).toBeDefined();
+    expect(body.max_tokens).toBeUndefined();
+    expect(body.temperature).toBeUndefined();
+    // The Numes key must never be sent to OpenAI (or vice versa).
+    expect(String(init.body)).not.toContain("sk-test-key");
+    expect(String(init.body)).not.toContain("sk-openai-test");
+  });
+
+  it("uses OpenAI when it is the only keyed provider, without the browser naming it", async () => {
+    const fetchImpl = vi.fn(async () => fakeResponse({
+      choices: [{ message: { content: '{"actions":[{"action":"a"}]}' } }],
+    }));
+    await requestAiPlayerDecision(
+      { observation: OBSERVATION },
+      "user-openai-only",
+      { fetchImpl: fetchImpl as unknown as typeof fetch, config: OPENAI_ONLY_CONFIG, now: () => 0 },
+    );
+    const [url] = fetchImpl.mock.calls[0] as unknown as [string];
+    expect(url).toBe("https://api.openai.com/v1/chat/completions");
+  });
+
+  it("says which key is missing instead of silently using the other provider", async () => {
+    const fetchImpl = vi.fn();
+    await expect(requestAiPlayerDecision(
+      { observation: OBSERVATION, provider: "openai" },
+      "user-missing",
+      { fetchImpl: fetchImpl as unknown as typeof fetch, config: CONFIG },
+    )).rejects.toMatchObject({ code: "missing_key", statusCode: 503 });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("routes a chat turn to OpenAI too", async () => {
+    const fetchImpl = vi.fn(async () => fakeResponse({
+      choices: [{ message: { content: '{"reply":"了解","actions":[]}' } }],
+    }));
+    await requestAiPlayerChat(
+      { observation: OBSERVATION, message: "開けて", provider: "openai", includeFrame: false },
+      "user-openai-chat",
+      { fetchImpl: fetchImpl as unknown as typeof fetch, config: BOTH_CONFIG, now: () => 0 },
+    );
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://api.openai.com/v1/chat/completions");
+    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer sk-openai-test");
+    expect(String(init.body)).toContain("開けて");
+  });
+
   it("refuses to call the provider when no key is configured", async () => {
     const fetchImpl = vi.fn();
     await expect(requestAiPlayerDecision(
       { observation: OBSERVATION },
       "user-1",
-      { fetchImpl: fetchImpl as unknown as typeof fetch, config: { ...CONFIG, apiKey: "" } },
+      { fetchImpl: fetchImpl as unknown as typeof fetch, config: { providers: [{ ...NUMES, apiKey: "" }, { ...OPENAI, apiKey: "" }], dailyRequestCap: 0 } },
     )).rejects.toMatchObject({ code: "missing_key", statusCode: 503 });
     expect(fetchImpl).not.toHaveBeenCalled();
   });
@@ -286,7 +478,7 @@ describe("AI player proxy round trip", () => {
       "user-1",
       {
         fetchImpl: fetchImpl as unknown as typeof fetch,
-        config: { ...CONFIG, model: "qwen/qwen3.8-27b" },
+        config: { providers: [{ ...NUMES, model: "qwen/qwen3.8-27b" }, { ...OPENAI, apiKey: "" }], dailyRequestCap: 0 },
       },
     );
 
@@ -378,7 +570,10 @@ describe("AI player proxy round trip", () => {
   it("enforces the daily cap before spending a request", async () => {
     aiPlayerInternals.clearUsage();
     const fetchImpl = vi.fn(async () => fakeResponse({ choices: [{ message: { content: "{}" } }] }));
-    const config: AiPlayerConfig = { ...CONFIG, dailyRequestCap: 1 };
+    const config: AiPlayerConfig = {
+      providers: [{ ...NUMES }, { ...OPENAI, apiKey: "" }],
+      dailyRequestCap: 1,
+    };
     await expect(requestAiPlayerDecision(
       { observation: OBSERVATION },
       "user-2",
@@ -436,12 +631,21 @@ describe("vision frames", () => {
     // The regression behind the endless HTTP 400: z-ai/glm-5.3 is text-only in
     // the Numes catalogue, so attaching a frame to it is a rejected request.
     expect(modelSupportsVision("z-ai/glm-5.3")).toBe(false);
+    // OpenAI's current chat models all read images, even unpinned ones.
+    expect(modelSupportsVision("gpt-5.4-mini")).toBe(true);
+    expect(modelSupportsVision("gpt-6.2-sol")).toBe(true);
+    expect(modelSupportsVision("gpt-4.1-mini")).toBe(true);
+    expect(modelSupportsVision("o4-mini")).toBe(true);
+    expect(modelSupportsVision("gpt-3.5-turbo")).toBe(false);
     expect(modelSupportsVision("deepseek/deepseek-v4.1-flash")).toBe(false);
     expect(modelSupportsVision("qwen/qwen3.8-27b")).toBe(true);
     expect(modelSupportsVision("uniboshi/kimi-k3-abliterated-v1")).toBe(true);
     // The default model is text-only, so the status must say so.
     expect(describeAiPlayerStatus(CONFIG).vision).toBe(false);
-    expect(describeAiPlayerStatus({ ...CONFIG, model: "qwen/qwen3.8-27b" }).vision).toBe(true);
+    expect(describeAiPlayerStatus({
+      providers: [{ ...NUMES, model: "qwen/qwen3.8-27b" }, { ...OPENAI, apiKey: "" }],
+      dailyRequestCap: 0,
+    }).vision).toBe(true);
   });
 
   it("tells the model what it just did and that it is repeating", () => {

@@ -603,23 +603,26 @@
     },
     "ai": {
       "title": "AI player",
-      "description": "Let an AI play games with your Numes API key. The key is used only on the server and is never sent to the browser.",
+      "description": "使用 Numes 或 OpenAI(GPT) 的 API 密钥让 AI 游玩游戏。密钥仅在服务器端使用。",
       "statusLabel": "Server status",
       "statusChecking": "Checking...",
-      "statusReady": "NUMES_API_KEY detected.",
-      "statusMissing": "NUMES_API_KEY is not set.",
+      "statusReady": "已检测到 API 密钥(NUMES_API_KEY / OPENAI_API_KEY)。",
+      "statusMissing": "API 密钥(NUMES_API_KEY / OPENAI_API_KEY)未设置。",
       "statusError": "Could not read the status. Check that you are signed in.",
       "badgeReady": "Ready",
       "badgeMissing": "Not configured",
       "modelLabel": "Default model",
-      "modelHint": "Change it with AI_PLAYER_MODEL. Free Numes models work without adding credits.",
+      "modelHint": "可通过 AI_PLAYER_MODEL(OpenAI 为 AI_PLAYER_OPENAI_MODEL)修改。",
       "keyLabel": "How to set the key",
       "step1": "Create a key at Numes:",
       "step2": "Add the variables below to Render's Environment (or your local .env).",
       "step3": "Redeploy, then press the AI button during a stream.",
       "keyWarning": "The key is tied to your whole account balance. Never paste it into this app's UI or into chat.",
       "usageLabel": "Usage limits",
-      "usageHint": "AI_PLAYER_DAILY_REQUESTS caps requests per account per day (0 means unlimited)."
+      "usageHint": "AI_PLAYER_DAILY_REQUESTS caps requests per account per day (0 means unlimited).",
+      "providersLabel": "已接入提供商",
+      "providersHint": "设置 NUMES_API_KEY 或 OPENAI_API_KEY 其中之一即可使用 AI 玩家。两者都设置后可在面板中切换。",
+      "step1Openai": "在 OpenAI (GPT) 创建密钥："
     }
   },
   "navbar": {
@@ -794,7 +797,7 @@
     "logClear": "消去",
     "modelLabel": "モデル",
     "statusUnavailable": "AIサーバーの状態を取得できませんでした。ページを再読み込みしてください。",
-    "missingKey": "サーバーに NUMES_API_KEY が設定されていません。設定 → AI プレイヤーを確認してください。",
+    "missingKey": "服务器未配置 NUMES_API_KEY 或 OPENAI_API_KEY。请查看 设置 → AI player。",
     "disclaimer": "AIの操作はゲームパッド入力として送信されます。誤操作することがあるため、対戦相手がいるゲームでは使用しないでください。",
     "reload": "ページを再読み込み",
     "round": "ラウンド {{count}}",
@@ -847,7 +850,7 @@
     "log": {
       "session_expired": "此标签页的登录已失效。请刷新页面并重新登录。",
       "rate_limited": "请求过于频繁，稍后再试。",
-      "not_configured": "服务器未配置 NUMES_API_KEY。",
+      "not_configured": "服务器未配置 NUMES_API_KEY 或 OPENAI_API_KEY。",
       "network": "无法连接 AI 服务器，请检查网络。",
       "bad_reply": "无法解析 AI 的回复，将在下一回合重试。",
       "unknown_action": "AI 请求了不支持的操作，未发送输入。",
@@ -859,6 +862,11 @@
     "visionUnavailableSwitch": "选择支持图像的模型（例如 {{model}}）即可发送画面",
     "statFramesHint": "已获取画面",
     "statDropped": "被拒",
-    "modelSlowWarning": "该模型响应较慢，每轮耗时更长"
+    "modelSlowWarning": "该模型响应较慢，每轮耗时更长",
+    "providerLabel": "提供商",
+    "providers": {
+      "numes": "Numes",
+      "openai": "OpenAI (GPT)"
+    }
   }
 }

@@ -58430,7 +58430,19 @@ function getExistingSession(request) {
 }
 
 // src/shared/aiPlayer.ts
+var AI_PLAYER_PROVIDERS = ["numes", "openai"];
+function isAiPlayerProviderId(value) {
+  return typeof value === "string" && AI_PLAYER_PROVIDERS.includes(value);
+}
 var AI_PLAYER_DEFAULT_MODEL = "z-ai/glm-5.3";
+var AI_PLAYER_OPENAI_BASE_URL = "https://api.openai.com/v1";
+var AI_PLAYER_OPENAI_SUGGESTED_MODELS = [
+  "gpt-5.4-mini",
+  "gpt-5.4",
+  "gpt-6-luna",
+  "gpt-6.2-sol"
+];
+var AI_PLAYER_OPENAI_DEFAULT_MODEL = "gpt-5.4-mini";
 var AI_PLAYER_SUGGESTED_MODELS = [
   "z-ai/glm-5.3",
   "deepseek/deepseek-v4.1-flash",
@@ -58445,8 +58457,16 @@ var AI_PLAYER_VISION_MODELS = [
   "qwen/qwen3.8-27b",
   "dealignai/glm-5.3-flash-uncensored-fp8",
   "dealignai/deepseek-v4.1-flash-uncensored-fp8",
-  "uniboshi/kimi-k3-abliterated-v1"
+  "uniboshi/kimi-k3-abliterated-v1",
+  // Every current OpenAI chat model reads images, so the GPT list joins here.
+  ...AI_PLAYER_OPENAI_SUGGESTED_MODELS
 ];
+var OPENAI_VISION_MODEL_PATTERN = /^(?:gpt-(?:4o|4\.1|5|6)|o[1-9])(?:[.-]|$)/i;
+function modelSupportsVision(model) {
+  const candidate = model.trim();
+  if (AI_PLAYER_VISION_MODELS.includes(candidate)) return true;
+  return OPENAI_VISION_MODEL_PATTERN.test(candidate);
+}
 var AI_PLAYER_FRAME_MAX_BYTES = 15e5;
 var AI_PLAYER_REPEAT_LIMIT = 3;
 
@@ -58521,7 +58541,7 @@ function buildUserContent(text, frameDataUrl) {
 }
 
 // src/server/aiPlayer.ts
-var DEFAULT_BASE_URL = "https://api.numes.ai/api/v1";
+var DEFAULT_NUMES_BASE_URL = "https://api.numes.ai/api/v1";
 var DEFAULT_REQUEST_TIMEOUT_MS = 6e4;
 var MIN_REQUEST_TIMEOUT_MS = 5e3;
 var MAX_REQUEST_TIMEOUT_MS = 18e4;
@@ -58533,16 +58553,34 @@ function resolveRequestTimeoutMs(env = process.env) {
 var MAX_OBSERVATION_FIELD = 2e3;
 var MAX_ACTIONS_OFFERED = 40;
 var MAX_FRAME_DATA_URL_LENGTH = Math.ceil(AI_PLAYER_FRAME_MAX_BYTES / 3) * 4;
-var ALLOWED_MODEL_PATTERN = /^[a-z0-9][a-z0-9._-]{0,63}\/[a-z0-9][a-z0-9._-]{0,63}$/i;
+var NUMES_MODEL_PATTERN = /^[a-z0-9][a-z0-9._-]{0,63}\/[a-z0-9][a-z0-9._-]{0,63}$/i;
+var OPENAI_MODEL_PATTERN = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
+var REASONING_EFFORT_VALUES = ["none", "minimal", "low", "medium", "high", "xhigh"];
+function normalizeBaseUrl(raw, fallback) {
+  return (raw || fallback).replace(/\/+$/, "");
+}
+function readReasoningEffort(env) {
+  const raw = readEnvFrom(env, "AI_PLAYER_OPENAI_REASONING_EFFORT").toLowerCase();
+  return REASONING_EFFORT_VALUES.includes(raw) ? raw : void 0;
+}
 function resolveAiPlayerConfig(env = process.env) {
-  const rawBaseUrl = readEnvFrom(env, "NUMES_BASE_URL") || DEFAULT_BASE_URL;
-  const baseUrl = rawBaseUrl.replace(/\/+$/, "");
-  const model = readEnvFrom(env, "AI_PLAYER_MODEL") || AI_PLAYER_DEFAULT_MODEL;
   const cap = Number.parseInt(readEnvFrom(env, "AI_PLAYER_DAILY_REQUESTS"), 10);
   return {
-    apiKey: readEnvFrom(env, "NUMES_API_KEY"),
-    baseUrl,
-    model,
+    providers: [
+      {
+        id: "numes",
+        apiKey: readEnvFrom(env, "NUMES_API_KEY"),
+        baseUrl: normalizeBaseUrl(readEnvFrom(env, "NUMES_BASE_URL"), DEFAULT_NUMES_BASE_URL),
+        model: readEnvFrom(env, "AI_PLAYER_MODEL") || AI_PLAYER_DEFAULT_MODEL
+      },
+      {
+        id: "openai",
+        apiKey: readEnvFrom(env, "OPENAI_API_KEY"),
+        baseUrl: normalizeBaseUrl(readEnvFrom(env, "OPENAI_BASE_URL"), AI_PLAYER_OPENAI_BASE_URL),
+        model: readEnvFrom(env, "AI_PLAYER_OPENAI_MODEL") || AI_PLAYER_OPENAI_DEFAULT_MODEL,
+        reasoningEffort: readReasoningEffort(env)
+      }
+    ],
     dailyRequestCap: Number.isFinite(cap) && cap > 0 ? cap : 0
   };
 }
@@ -58550,16 +58588,53 @@ function readEnvFrom(env, name) {
   const value = env[name];
   return typeof value === "string" ? value.trim() : "";
 }
-function modelSupportsVision(model) {
-  return AI_PLAYER_VISION_MODELS.includes(model);
+function apiKeyEnvName(provider) {
+  return provider === "openai" ? "OPENAI_API_KEY" : "NUMES_API_KEY";
+}
+function findProvider(config, id) {
+  return config.providers.find((provider) => provider.id === id);
+}
+function configuredProviders(config) {
+  const order = AI_PLAYER_PROVIDERS;
+  return config.providers.filter((provider) => provider.apiKey.length > 0).slice().sort((left, right) => order.indexOf(left.id) - order.indexOf(right.id));
+}
+function defaultProvider2(config) {
+  return configuredProviders(config)[0];
+}
+function suggestedModelsFor(provider) {
+  const suggested = provider.id === "openai" ? AI_PLAYER_OPENAI_SUGGESTED_MODELS : AI_PLAYER_SUGGESTED_MODELS;
+  return Array.from(/* @__PURE__ */ new Set([provider.model, ...suggested]));
 }
 function describeAiPlayerStatus(config = resolveAiPlayerConfig()) {
+  const configured = configuredProviders(config);
+  const active = configured[0];
+  const providers = AI_PLAYER_PROVIDERS.map((id) => {
+    const provider = findProvider(config, id);
+    const hasKey = Boolean(provider && provider.apiKey.length > 0);
+    const model = provider?.model ?? "";
+    return {
+      provider: id,
+      configured: hasKey,
+      model,
+      vision: hasKey ? modelSupportsVision(model) : false
+    };
+  });
+  const models = configured.flatMap(
+    (provider) => suggestedModelsFor(provider).map((id) => ({
+      provider: provider.id,
+      id,
+      vision: modelSupportsVision(id)
+    }))
+  );
   return {
-    configured: config.apiKey.length > 0,
-    model: config.model,
-    baseUrl: config.baseUrl,
-    reason: config.apiKey.length > 0 ? void 0 : "missing_key",
-    vision: modelSupportsVision(config.model)
+    configured: configured.length > 0,
+    provider: active?.id ?? AI_PLAYER_PROVIDERS[0],
+    model: active?.model ?? findProvider(config, AI_PLAYER_PROVIDERS[0])?.model ?? AI_PLAYER_DEFAULT_MODEL,
+    baseUrl: active?.baseUrl ?? findProvider(config, AI_PLAYER_PROVIDERS[0])?.baseUrl ?? DEFAULT_NUMES_BASE_URL,
+    reason: configured.length > 0 ? void 0 : "missing_key",
+    vision: active ? modelSupportsVision(active.model) : false,
+    providers,
+    models
   };
 }
 var AiPlayerError = class extends Error {
@@ -58634,13 +58709,41 @@ function sanitizeFrame(raw) {
   }
   return { dataUrl, width: Math.round(width), height: Math.round(height) };
 }
-function resolveRequestModel(requested, config) {
+function resolveRequestProvider(requested, config) {
+  if (isAiPlayerProviderId(requested)) {
+    const provider = findProvider(config, requested);
+    if (provider && provider.apiKey.length > 0) return provider;
+    throw new AiPlayerError(
+      "missing_key",
+      `AI \u30D7\u30EC\u30A4\u30E4\u30FC(${requested === "openai" ? "OpenAI / GPT" : "Numes"})\u304C\u672A\u8A2D\u5B9A\u3067\u3059\u3002\u30B5\u30FC\u30D0\u30FC\u306B ${apiKeyEnvName(requested)} \u3092\u8A2D\u5B9A\u3057\u3066\u304F\u3060\u3055\u3044\u3002`,
+      503
+    );
+  }
+  if (requested !== void 0 && requested !== null && requested !== "") {
+    throw new AiPlayerError("invalid_response", "\u30D7\u30ED\u30D0\u30A4\u30C0\u306E\u6307\u5B9A\u304C\u4E0D\u6B63\u3067\u3059\u3002", 400);
+  }
+  const fallback = defaultProvider2(config);
+  if (!fallback) {
+    throw new AiPlayerError(
+      "missing_key",
+      "AI \u30D7\u30EC\u30A4\u30E4\u30FC\u304C\u672A\u8A2D\u5B9A\u3067\u3059\u3002\u30B5\u30FC\u30D0\u30FC\u306B NUMES_API_KEY \u307E\u305F\u306F OPENAI_API_KEY \u3092\u8A2D\u5B9A\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+      503
+    );
+  }
+  return fallback;
+}
+function resolveRequestModel(requested, provider) {
   if (typeof requested !== "string" || requested.trim().length === 0) {
-    return config.model;
+    return provider.model;
   }
   const candidate = requested.trim();
-  if (!ALLOWED_MODEL_PATTERN.test(candidate)) {
-    throw new AiPlayerError("invalid_response", "\u30E2\u30C7\u30EB ID \u306F author/model \u306E\u5F62\u5F0F\u3067\u6307\u5B9A\u3057\u3066\u304F\u3060\u3055\u3044\u3002", 400);
+  const pattern = provider.id === "openai" ? OPENAI_MODEL_PATTERN : NUMES_MODEL_PATTERN;
+  if (!pattern.test(candidate)) {
+    throw new AiPlayerError(
+      "invalid_response",
+      provider.id === "openai" ? "OpenAI \u306E\u30E2\u30C7\u30EB ID \u306F gpt-5.4-mini \u306E\u3088\u3046\u306A\u5F62\u5F0F\u3067\u6307\u5B9A\u3057\u3066\u304F\u3060\u3055\u3044\u3002" : "\u30E2\u30C7\u30EB ID \u306F author/model \u306E\u5F62\u5F0F\u3067\u6307\u5B9A\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+      400
+    );
   }
   return candidate;
 }
@@ -58700,7 +58803,30 @@ function extractAssistantText(body) {
   const outputText = record.output_text;
   return typeof outputText === "string" ? outputText : "";
 }
+function isOpenAiReasoningModel(model) {
+  return /^(?:gpt-[5-9]|o[1-9])(?:[.-]|$)/i.test(model.trim());
+}
 function buildChatCompletionRequest(model, messages, options = {}) {
+  const maxTokens = options.maxTokens ?? 400;
+  if (options.providerId === "openai") {
+    const reasoning = isOpenAiReasoningModel(model);
+    const base = {
+      model,
+      messages,
+      // Reasoning tokens share the completion budget, so a cap sized for the
+      // JSON answer alone would come back empty (`finish_reason: "length"`).
+      // A cap is not billed unless used, so the reasoning models get headroom.
+      max_completion_tokens: reasoning ? Math.max(maxTokens, 2e3) : maxTokens
+    };
+    if (reasoning) {
+      if (options.reasoningEffort && options.reasoningEffort !== "low") {
+        base.reasoning_effort = options.reasoningEffort;
+      }
+      return base;
+    }
+    base.temperature = 0.3;
+    return base;
+  }
   return {
     model,
     messages,
@@ -58710,13 +58836,13 @@ function buildChatCompletionRequest(model, messages, options = {}) {
     // caps worst-case spend per request on paid models. Vision rounds get a bit
     // more because the model tends to reason about the image before answering,
     // and a truncated reply would arrive as invalid JSON.
-    max_tokens: options.maxTokens ?? 400
+    max_tokens: maxTokens
   };
 }
 function toChatMessage(role, content) {
   return { role, content };
 }
-function buildRequestForMode(mode, model, observation, visionSupported) {
+function buildRequestForMode(mode, model, observation, visionSupported, options = {}) {
   const systemPrompt = mode === "chat" ? AI_PLAYER_CHAT_SYSTEM_PROMPT : AI_PLAYER_SYSTEM_PROMPT;
   const text = buildObservationText(observation);
   const frame = visionSupported ? observation.frame?.dataUrl : void 0;
@@ -58726,7 +58852,14 @@ function buildRequestForMode(mode, model, observation, visionSupported) {
       toChatMessage("system", systemPrompt),
       toChatMessage("user", buildUserContent(text, frame))
     ],
-    { maxTokens: frame ? 700 : 400 }
+    {
+      // Vision rounds get a bit more room because the model tends to reason
+      // about the image before answering, and a truncated reply is invalid JSON.
+      // Reasoning GPT models also spend part of this budget on hidden thinking.
+      maxTokens: frame ? 700 : options.providerId === "openai" ? 800 : 400,
+      providerId: options.providerId,
+      reasoningEffort: options.reasoningEffort
+    }
   );
 }
 function describeUpstreamError(body, apiKey) {
@@ -58769,18 +58902,18 @@ function errorCodeForStatus(status) {
   if (status === 402) return "budget_exceeded";
   return "upstream_error";
 }
-async function callProvider(body, config, fetchImpl, timeoutMs, model) {
+async function callProvider(body, provider, fetchImpl, timeoutMs, model) {
   const controller = new AbortController();
   const startedAt = Date.now();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   let response;
   try {
-    response = await fetchImpl(`${config.baseUrl}/chat/completions`, {
+    response = await fetchImpl(`${provider.baseUrl}/chat/completions`, {
       method: "POST",
       headers: {
         // Authorization is the only place the key appears: no logging, no
         // query string, no error text.
-        Authorization: `Bearer ${config.apiKey}`,
+        Authorization: `Bearer ${provider.apiKey}`,
         "Content-Type": "application/json",
         Accept: "application/json"
       },
@@ -58819,7 +58952,7 @@ async function callProvider(body, config, fetchImpl, timeoutMs, model) {
       );
     }
     const errorBody = await response.json().catch(() => null);
-    const detail = describeUpstreamError(errorBody, config.apiKey);
+    const detail = describeUpstreamError(errorBody, provider.apiKey);
     const code = errorCodeForStatus(response.status);
     const head = code === "frame_too_large" ? "\u753B\u9762\u30C7\u30FC\u30BF\u304C\u5927\u304D\u3059\u304E\u308B\u305F\u3081 AI \u30D7\u30ED\u30D0\u30A4\u30C0\u306B\u62D2\u5426\u3055\u308C\u307E\u3057\u305F" : code === "budget_exceeded" ? "AI \u30D7\u30ED\u30D0\u30A4\u30C0\u306E\u6B8B\u9AD8\u304C\u4E0D\u8DB3\u3057\u3066\u3044\u307E\u3059" : "AI \u30D7\u30ED\u30D0\u30A4\u30C0\u304C\u30EA\u30AF\u30A8\u30B9\u30C8\u3092\u62D2\u5426\u3057\u307E\u3057\u305F";
     throw new AiPlayerError(
@@ -58852,16 +58985,11 @@ async function requestAiPlayerDecision(request, userId, deps = {}) {
   const config = deps.config ?? resolveAiPlayerConfig();
   const now = deps.now ?? Date.now;
   const fetchImpl = deps.fetchImpl ?? fetch;
-  if (!config.apiKey) {
-    throw new AiPlayerError(
-      "missing_key",
-      "AI \u30D7\u30EC\u30A4\u30E4\u30FC\u304C\u672A\u8A2D\u5B9A\u3067\u3059\u3002\u30B5\u30FC\u30D0\u30FC\u306B NUMES_API_KEY \u3092\u8A2D\u5B9A\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
-      503
-    );
-  }
+  const provider = resolveRequestProvider(request?.provider, config);
   const observation = sanitizeObservation(request?.observation);
-  const model = resolveRequestModel(request?.model, config);
+  const model = resolveRequestModel(request?.model, provider);
   const mode = request?.mode === "chat" ? "chat" : "auto";
+  const buildOptions = { providerId: provider.id, reasoningEffort: provider.reasoningEffort };
   const retryAfterSeconds = reserveDailyRequest(userId, config.dailyRequestCap, now());
   if (retryAfterSeconds !== null) {
     throw new AiPlayerError(
@@ -58872,13 +59000,13 @@ async function requestAiPlayerDecision(request, userId, deps = {}) {
     );
   }
   const visionSupported = modelSupportsVision(model);
-  const requestBody = buildRequestForMode(mode, model, observation, visionSupported);
+  const requestBody = buildRequestForMode(mode, model, observation, visionSupported, buildOptions);
   const hasFrame = visionSupported && Boolean(observation.frame);
   const timeoutMs = deps.timeoutMs ?? resolveRequestTimeoutMs();
   try {
     const { text, usage } = await callProvider(
       JSON.stringify(requestBody),
-      config,
+      provider,
       fetchImpl,
       timeoutMs,
       model
@@ -58887,10 +59015,10 @@ async function requestAiPlayerDecision(request, userId, deps = {}) {
   } catch (error) {
     if (!hasFrame || !(error instanceof AiPlayerError)) throw error;
     if (error.code !== "upstream_error") throw error;
-    const textOnly = buildRequestForMode(mode, model, { ...observation, frame: void 0 }, false);
+    const textOnly = buildRequestForMode(mode, model, { ...observation, frame: void 0 }, false, buildOptions);
     const { text, usage } = await callProvider(
       JSON.stringify(textOnly),
-      config,
+      provider,
       fetchImpl,
       timeoutMs,
       model
@@ -58912,7 +59040,7 @@ async function requestAiPlayerChat(request, userId, deps = {}) {
   };
   const config = deps.config ?? resolveAiPlayerConfig();
   return requestAiPlayerDecision(
-    { observation: withInstruction, model: request.model, mode: "chat" },
+    { observation: withInstruction, model: request.model, provider: request.provider, mode: "chat" },
     userId,
     { ...deps, config }
   );
@@ -59177,10 +59305,7 @@ function registerApi(app2) {
   app2.get("/api/ai/status", asyncRoute(async (request, response) => {
     response.setHeader("Cache-Control", "no-store");
     await getSession(request, response).requireAuth();
-    response.json({
-      ...describeAiPlayerStatus(),
-      suggestedModels: AI_PLAYER_SUGGESTED_MODELS
-    });
+    response.json(describeAiPlayerStatus());
   }));
   const sendAiError = (error, response) => {
     if (!(error instanceof AiPlayerError)) return false;

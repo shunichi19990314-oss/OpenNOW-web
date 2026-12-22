@@ -3,14 +3,15 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type JSX } fro
 import { useTranslation } from "../i18n";
 import {
   AI_PLAYER_SLOW_MODELS,
-  AI_PLAYER_SUGGESTED_MODELS,
-  AI_PLAYER_VISION_FALLBACK_MODEL,
   modelSupportsVision,
+  visionFallbackModelFor,
   type AiChatTurn,
   type AiPlayerFrame,
   type AiPlayerMode,
+  type AiPlayerProviderId,
   type AiPlayerStatus,
 } from "../../shared/aiPlayer";
+import { modelForProvider, modelOptionsFrom, providersOf } from "../lib/aiPlayerProviders";
 import {
   runAiPlayerLoop,
   type AiPlayerInputSink,
@@ -55,6 +56,7 @@ export const AiPlayerPanel = memo(function AiPlayerPanel({
   const [status, setStatus] = useState<AiPlayerStatus | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [model, setModel] = useState<string>("");
+  const [provider, setProvider] = useState<AiPlayerProviderId>("numes");
   const [mode, setMode] = useState<AiPlayerMode>("auto");
   const [sendFrames, setSendFrames] = useState(true);
   const [log, setLog] = useState<AiPlayerLogEntry[]>([]);
@@ -78,6 +80,7 @@ export const AiPlayerPanel = memo(function AiPlayerPanel({
         const body = await response.json() as AiPlayerStatus;
         if (cancelled) return;
         setStatus(body);
+        setProvider(body.provider ?? providersOf(body)[0]?.provider ?? "numes");
         setModel(body.model);
       } catch (error) {
         if (cancelled) return;
@@ -129,6 +132,13 @@ export const AiPlayerPanel = memo(function AiPlayerPanel({
 
   const slowModelNote = AI_PLAYER_SLOW_MODELS[model];
   const canCapture = typeof captureFrame === "function";
+  const modelOptions = useMemo(() => modelOptionsFrom(status), [status]);
+  const availableProviders = useMemo(() => providersOf(status), [status]);
+  const modelsForProvider = useMemo(
+    () => modelOptions.filter((option) => option.provider === provider),
+    [modelOptions, provider],
+  );
+  const visionFallbackModel = visionFallbackModelFor(provider);
   // The panel lets the visitor pick a model, so vision follows the selection,
   // not only the configured default.
   const visionAvailable = canCapture && modelSupportsVision(model || status?.model || "");
@@ -145,6 +155,16 @@ export const AiPlayerPanel = memo(function AiPlayerPanel({
     setModel(next);
     setSendFrames(modelSupportsVision(next));
   }, []);
+
+  /**
+   * Switching provider picks that provider's default model: carrying a Numes id
+   * over to OpenAI (or the other way round) is rejected by the server.
+   */
+  const selectProvider = useCallback((next: AiPlayerProviderId) => {
+    setProvider(next);
+    const preferred = modelForProvider(next, status, modelOptions);
+    if (preferred) selectModel(preferred);
+  }, [modelOptions, selectModel, status]);
 
   const buildObservation = useCallback((state: {
     rounds: number;
@@ -193,6 +213,8 @@ export const AiPlayerPanel = memo(function AiPlayerPanel({
       options: {
         signal: controller.signal,
         mode: "chat",
+        model,
+        provider,
         // One instruction, one answer: the visitor then writes the next message.
         maxRounds: 1,
         instruction: message,
@@ -215,7 +237,7 @@ export const AiPlayerPanel = memo(function AiPlayerPanel({
       setChatBusy(false);
       abortRef.current = null;
     });
-  }, [appendLog, buildObservation, captureFrame, conversation, draft, sendFrames, sink, visionAvailable]);
+  }, [appendLog, buildObservation, captureFrame, conversation, draft, model, provider, sendFrames, sink, visionAvailable]);
 
   const startAuto = useCallback(() => {
     if (!sink) return;
@@ -230,6 +252,10 @@ export const AiPlayerPanel = memo(function AiPlayerPanel({
       options: {
         signal: controller.signal,
         mode: "auto",
+        // The picked model/provider is what the visitor expects to be billed
+        // and to see answering; it used to stay on the server default.
+        model,
+        provider,
         captureFrame: sendFrames && visionAvailable ? captureFrame : undefined,
         onRound: (_decision, entry) => appendLog(entry),
       },
@@ -244,7 +270,7 @@ export const AiPlayerPanel = memo(function AiPlayerPanel({
       setRunning(false);
       abortRef.current = null;
     });
-  }, [appendLog, buildObservation, captureFrame, sendFrames, sink, stop, visionAvailable]);
+  }, [appendLog, buildObservation, captureFrame, model, provider, sendFrames, sink, stop, visionAvailable]);
 
   const configured = status?.configured === true;
   const unavailableReason = statusError
@@ -318,11 +344,20 @@ export const AiPlayerPanel = memo(function AiPlayerPanel({
             <input
               type="checkbox"
               checked={sendFrames && visionAvailable && canCapture}
-              onChange={(event) => setSendFrames(event.target.checked)}
-              // Ticking the box is an explicit request to send the screen, so it
-              // also switches to a model that can read it. Leaving it dead was
-              // why "the AI looks at the screen" never worked with the default
-              // text-only model.
+              onChange={(event) => {
+                setSendFrames(event.target.checked);
+                // Ticking the box is an explicit request to send the screen, so
+                // it also switches to a model that can read it. Without this the
+                // box stayed dead under the default text-only model, which is
+                // why "the AI looks at the screen" never worked there.
+                if (event.target.checked && !visionAvailable) {
+                  // First image-capable model of this provider; the per-provider
+                  // suggestion is the last resort.
+                  const visionModel = modelOptions
+                    .find((option) => option.provider === provider && option.vision);
+                  selectModel(visionModel?.id ?? visionFallbackModel);
+                }
+              }}
               disabled={!canCapture || running || chatBusy}
             />
             <span>
@@ -330,7 +365,7 @@ export const AiPlayerPanel = memo(function AiPlayerPanel({
               {canCapture && status && !visionAvailable && (
                 <em className="ai-player-frame-hint">
                   {" "}
-                  {t("aiPlayer.visionUnavailableSwitch", { model: AI_PLAYER_VISION_FALLBACK_MODEL })}
+                  {t("aiPlayer.visionUnavailableSwitch", { model: visionFallbackModel })}
                 </em>
               )}
             </span>
@@ -406,13 +441,31 @@ export const AiPlayerPanel = memo(function AiPlayerPanel({
           )}
 
           {status && configured && (
-            <label className="ai-player-model">
-              <span>{t("aiPlayer.modelLabel")}</span>
-              <select value={model} onChange={(event) => selectModel(event.target.value)} disabled={running || chatBusy}>
-                {Array.from(new Set([status.model, ...AI_PLAYER_SUGGESTED_MODELS])).map((id) => (
-                  <option key={id} value={id}>{id}</option>
-                ))}
-              </select>
+            <div className="ai-player-model">
+              {availableProviders.length > 1 && (
+                <label className="ai-player-provider">
+                  <span>{t("aiPlayer.providerLabel")}</span>
+                  <select
+                    value={provider}
+                    onChange={(event) => selectProvider(event.target.value as AiPlayerProviderId)}
+                    disabled={running || chatBusy}
+                  >
+                    {availableProviders.map((entry) => (
+                      <option key={entry.provider} value={entry.provider}>
+                        {t(`aiPlayer.providers.${entry.provider}`)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <label className="ai-player-model-select">
+                <span>{t("aiPlayer.modelLabel")}</span>
+                <select value={model} onChange={(event) => selectModel(event.target.value)} disabled={running || chatBusy}>
+                  {(modelsForProvider.length > 0 ? modelsForProvider : modelOptions).map((option) => (
+                    <option key={option.id} value={option.id}>{option.id}</option>
+                  ))}
+                </select>
+              </label>
               {/* Why the previous session sat on "時間切れ": the model itself is
                   a thinking model whose measured first token takes seconds. */}
               {slowModelNote && (
@@ -420,7 +473,7 @@ export const AiPlayerPanel = memo(function AiPlayerPanel({
                   {t("aiPlayer.modelSlowWarning")}
                 </em>
               )}
-            </label>
+            </div>
           )}
 
           {loopState?.lastError && (
