@@ -1,6 +1,6 @@
 import type { CatalogFilterGroup, CatalogSortOption, GameInfo } from "@shared/gfn";
 
-const CATALOG_SNAPSHOT_KEY = "opennow.catalogSnapshot.v1";
+export const CATALOG_SNAPSHOT_KEY = "opennow.catalogSnapshot.v1";
 
 export interface CatalogSnapshot {
   version: 1;

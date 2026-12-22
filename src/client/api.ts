@@ -20,6 +20,7 @@ import {
 import { unsupportedNativeCloudGsyncCapabilities } from "@shared/cloudGsync";
 import type { BrowserSession, QrChallenge, QrPollResult } from "./types";
 import { WEB_DEFAULT_SETTINGS } from "./webDefaults";
+import { clearCatalogSnapshot } from "./lib/catalogSnapshot";
 import {
   detectInteractionModeFromEnvironment,
   detectPointerClass,
@@ -379,7 +380,7 @@ async function pingRegionsInBrowser(regions: Parameters<OpenNowApi["pingRegions"
   return results;
 }
 
-const bridge: OpenNowApi = {
+export const bridge: OpenNowApi = {
   getAuthSession: async () => {
     const result = await api<{ session: BrowserSession | null; refresh?: AuthRefreshStatus }>("/api/session");
     return {
@@ -557,7 +558,10 @@ const bridge: OpenNowApi = {
     return { ok: true };
   },
   regenMediaThumbnail: async (input) => ({ ok: true, thumbnailDataUrl: recordings.find((item) => item.filePath === input.filePath)?.thumbnailDataUrl ?? null }),
-  deleteCache: async () => { localStorage.removeItem("opennow.catalog.snapshot.v1"); },
+  // Go through the snapshot module so the key can only live in one place: this
+  // used to remove `opennow.catalog.snapshot.v1`, a key nothing ever writes,
+  // while leaving the real `opennow.catalogSnapshot.v1` in place.
+  deleteCache: async () => { clearCatalogSnapshot(); },
   fetchPrintedWasteQueue: async () => ({}),
   fetchPrintedWasteServerMapping: async () => ({}),
   getReleaseHighlights: async (version = "0.5.1-web") => ({ version, title: `OpenNOW ${version}`, bodyMarkdown: "OpenNOW がブラウザで使えるようになりました。", source: "fallback" }),

@@ -93,6 +93,28 @@ describe("decision parsing", () => {
     expect(decision?.plan).toBe("cheat");
   });
 
+  it("accepts the Japanese action names the browser offers the model", () => {
+    // The panel passes `AI_PLAYER_ACTION_NAMES` as `availableActions`, and that
+    // list includes `決定`/`戻る`/… . An ASCII-only shape check used to drop
+    // every one of them, so the round sent no input at all and logged nothing.
+    const { decision, problem } = parseAiPlayerDecision(
+      '{"reply":"決定を押します","actions":[{"action":"決定","durationMs":200}]}',
+      { ...OBSERVATION, availableActions: AI_PLAYER_ACTION_NAMES },
+    );
+    expect(problem).toBeUndefined();
+    expect(decision?.actions).toEqual([{ action: "決定", durationMs: 200, note: undefined }]);
+    // The parsed name must resolve to a real button, not just parse.
+    expect(buildActionSequence(decision!.actions)[0].state.buttons).toBe(GAMEPAD_A);
+  });
+
+  it("still shape-checks names when no action list was offered", () => {
+    const { decision } = parseAiPlayerDecision(
+      '{"plan":"x","actions":[{"action":"決定 する!","durationMs":200}]}',
+      { ...OBSERVATION, availableActions: [] },
+    );
+    expect(decision?.actions).toEqual([]);
+  });
+
   it("clamps hold durations into a safe range", () => {
     const tooLong = parseAiPlayerDecision(
       '{"actions":[{"action":"a","durationMs":600000}]}',
