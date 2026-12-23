@@ -1,5 +1,5 @@
 import {
-  Check, Globe, MapPin, Monitor, ScanLine, Gauge, Film, SlidersHorizontal, HardDrive, Sparkles, Wifi, Zap, Search, X, Cpu,
+  Check, Globe, MapPin, Monitor, ScanLine, Gauge, Film, SlidersHorizontal, HardDrive, Sparkles, RefreshCw, Zap, Search, X, Cpu,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
 import type {
@@ -35,6 +35,18 @@ import {
   STATIC_RESOLUTION_PRESETS,
 } from "../settingsFormatters";
 import { MotionSpinner } from "../../MotionSpinner";
+
+/**
+ * Ping quality band for the region selector. Latency here is measured with a
+ * full HTTPS fetch (DNS + TLS + first byte — see `measureRegionLatency`), not
+ * ICMP, so even the closest region routinely reads ~100ms. The bands are
+ * calibrated to that metric: <=100ms is good, <=200ms usable, beyond poor.
+ */
+export function getRegionPingQuality(pingMs: number): "good" | "medium" | "poor" {
+  if (pingMs <= 100) return "good";
+  if (pingMs <= 200) return "medium";
+  return "poor";
+}
 
 export interface SettingsStreamSectionProps {
   settings: Settings;
@@ -72,6 +84,7 @@ export function SettingsStreamSection({
   const { locale, t } = useTranslation();
   const [regionSearch, setRegionSearch] = useState("");
   const [regionDropdownOpen, setRegionDropdownOpen] = useState(false);
+  const regionSelectorRef = useRef<HTMLDivElement | null>(null);
   const codecTestOpen = codecResults !== null || codecTesting;
   const [codecAdvancedOpen, setCodecAdvancedOpen] = useState(false);
   const [resolutionDropdownOpen, setResolutionDropdownOpen] = useState(false);
@@ -354,6 +367,17 @@ export function SettingsStreamSection({
     return () => document.removeEventListener("mousedown", handlePointerDown);
   }, []);
 
+  useEffect(() => {
+    const handlePointerDown = (event: MouseEvent): void => {
+      const target = event.target as Node;
+      if (regionSelectorRef.current && !regionSelectorRef.current.contains(target)) {
+        setRegionDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    return () => document.removeEventListener("mousedown", handlePointerDown);
+  }, []);
+
   return (
     <>
       <>
@@ -367,163 +391,158 @@ export function SettingsStreamSection({
           </div>
           <div className="settings-rows">
             <div className="settings-row settings-row--column settings-row--region">
-            <div className="region-selector">
-      <button
-        className={`region-selected ${regionDropdownOpen ? "open" : ""}`}
-        onClick={() => setRegionDropdownOpen(!regionDropdownOpen)}
-        type="button"
-      >
-        <span className="region-selected-leading">
-          <Globe size={15} className="region-selected-icon" />
-          <span className="region-selected-name">{selectedRegionName || t("settings.region.autoBest")}</span>
-        </span>
-        {!settings.region && bestRegionUrl && (
-          (() => {
-            const bestRegion = regions.find(r => r.url === bestRegionUrl);
-            const pingValue = pingResults.get(bestRegionUrl);
-            if (bestRegion && pingValue !== undefined && pingValue !== null) {
-              return (
-                <span className="region-selected-best-info">
-                  {bestRegion.name} • <span className={`region-selected-ping-inline ${pingValue <= 50 ? 'good' : pingValue <= 100 ? 'medium' : 'poor'}`}>{pingValue}ms</span>
+            <div className="region-selector" ref={regionSelectorRef}>
+              <button
+                className={`region-selected ${regionDropdownOpen ? "open" : ""}`}
+                onClick={() => setRegionDropdownOpen(!regionDropdownOpen)}
+                type="button"
+                aria-expanded={regionDropdownOpen}
+              >
+                <span className="region-selected-leading">
+                  <Globe size={15} className="region-selected-icon" />
+                  <span className="region-selected-name">{selectedRegionName || t("settings.region.autoBest")}</span>
                 </span>
-              );
-            }
-            return null;
-          })()
-        )}
-        {settings.region && (
-          (() => {
-            const pingValue = pingResults.get(settings.region);
-            if (pingValue !== undefined && pingValue !== null) {
-              return (
-                <span className={`region-selected-ping ${pingValue <= 50 ? 'good' : pingValue <= 100 ? 'medium' : 'poor'}`}>
-                  {pingValue}ms
-                </span>
-              );
-            } else if (pingValue === null) {
-      	                      return <span className="region-selected-ping-unavailable">{t("app.status.failed")}</span>;
-            } else if (isPinging) {
-              return <span className="region-selected-ping-unavailable">{t("app.status.testing")}</span>;
-            }
-            return null;
-          })()
-        )}
-        <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" className={`region-chevron ${regionDropdownOpen ? "flipped" : ""}`}>
-          <path d="M4.47 5.97a.75.75 0 0 1 1.06 0L8 8.44l2.47-2.47a.75.75 0 1 1 1.06 1.06l-3 3a.75.75 0 0 1-1.06 0l-3-3a.75.75 0 0 1 0-1.06Z" />
-        </svg>
-      </button>
-
-      {regionDropdownOpen && (
-        <div className="region-dropdown">
-          <div className="region-dropdown-header">
-            <div className="region-dropdown-search">
-              <Search size={14} className="region-dropdown-search-icon" />
-              <input
-                type="text"
-                className="region-dropdown-search-input"
-                placeholder={t("settings.region.searchPlaceholder")}
-                value={regionSearch}
-                onChange={(e) => setRegionSearch(e.target.value)}
-                autoFocus
-              />
-              {regionSearch && (
-                <button className="region-dropdown-clear" onClick={() => setRegionSearch("")} type="button">
-                  <X size={12} />
-                </button>
-              )}
-            </div>
-            <button
-              className="region-ping-refresh"
-              onClick={runPingTest}
-              disabled={isPinging}
-              type="button"
-              title={t("settings.region.refreshPing")}
-            >
-              {isPinging ? (
-                <MotionSpinner size={14} label={t("accessibility.testingRegions")} />
-              ) : (
-                <Wifi size={14} />
-              )}
-            </button>
-          </div>
-
-          <div className="region-dropdown-list">
-            <button
-              className={`region-dropdown-item ${!settings.region ? "active" : ""}`}
-              onClick={() => {
-                handleChange("region", "");
-                setRegionDropdownOpen(false);
-                setRegionSearch("");
-              }}
-              type="button"
-            >
-              <Globe size={14} />
-              <div className="region-auto-best-info">
-                <span>{t("settings.region.autoBest")}</span>
-                {bestRegionUrl && (() => {
+                {!settings.region && bestRegionUrl && (() => {
                   const bestRegion = regions.find(r => r.url === bestRegionUrl);
-                  const bestPing = pingResults.get(bestRegionUrl);
-                  if (bestRegion && bestPing !== undefined && bestPing !== null) {
+                  const pingValue = pingResults.get(bestRegionUrl);
+                  if (bestRegion && pingValue !== undefined && pingValue !== null) {
                     return (
-                      <span className="region-auto-best-details">
-                        {bestRegion.name} • {bestPing}ms
+                      <span className="region-selected-best-info">
+                        {bestRegion.name} •
+                        <span className={`region-ping-value ${getRegionPingQuality(pingValue)}`}>{pingValue}ms</span>
                       </span>
                     );
                   }
                   return null;
                 })()}
-              </div>
-              {!settings.region && <Check size={14} className="region-check" />}
-            </button>
-
-            {filteredRegions.map((region) => (
-              <button
-                key={region.url}
-                className={`region-dropdown-item ${settings.region === region.url ? "active" : ""}`}
-                onClick={() => {
-                  handleChange("region", region.url);
-                  setRegionDropdownOpen(false);
-                  setRegionSearch("");
-                }}
-                type="button"
-              >
-                <Globe size={14} />
-                <span className="region-name-with-badge">
-                  {region.name}
-                  {region.url === bestRegionUrl && (
-                    <span className="region-best-badge">{t("app.labels.best")}</span>
-                  )}
-                </span>
-                <span className="region-ping">
-                  {isPinging ? (
-                    <span className="region-ping-loading">...</span>
-                  ) : (
-                    (() => {
-                      const pingValue = pingResults.get(region.url);
-                      if (pingValue === undefined) {
-                        return <span className="region-ping-unavailable">-</span>;
-                      } else if (pingValue === null) {
-                        return <span className="region-ping-unavailable">-</span>;
-                      } else {
-                        return (
-                          <span className={`region-ping-value ${pingValue <= 50 ? 'good' : pingValue <= 100 ? 'medium' : 'poor'}`}>
-                            {pingValue}ms
-                          </span>
-                        );
-                      }
-                    })()
-                  )}
-                </span>
-                {settings.region === region.url && <Check size={14} className="region-check" />}
+                {settings.region && (() => {
+                  const pingValue = pingResults.get(settings.region);
+                  if (pingValue !== undefined && pingValue !== null) {
+                    return (
+                      <span className={`region-ping-value ${getRegionPingQuality(pingValue)}`}>
+                        {pingValue}ms
+                      </span>
+                    );
+                  } else if (pingValue === null) {
+                    return <span className="region-selected-ping-unavailable">{t("app.status.failed")}</span>;
+                  } else if (isPinging) {
+                    return <span className="region-selected-ping-unavailable">{t("app.status.testing")}</span>;
+                  }
+                  return null;
+                })()}
+                <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" className={`region-chevron ${regionDropdownOpen ? "flipped" : ""}`}>
+                  <path d="M4.47 5.97a.75.75 0 0 1 1.06 0L8 8.44l2.47-2.47a.75.75 0 1 1 1.06 1.06l-3 3a.75.75 0 0 1-1.06 0l-3-3a.75.75 0 0 1 0-1.06Z" />
+                </svg>
               </button>
-            ))}
 
-            {filteredRegions.length === 0 && regions.length > 0 && (
-              <div className="region-dropdown-empty">{t("settings.region.noRegionsMatch", { query: regionSearch })}</div>
-            )}
-          </div>
-        </div>
-      )}
+              {regionDropdownOpen && (
+                <div className="region-dropdown">
+                  <div className="region-dropdown-header">
+                    <div className="region-dropdown-search">
+                      <Search size={14} className="region-dropdown-search-icon" />
+                      <input
+                        type="text"
+                        className="region-dropdown-search-input"
+                        placeholder={t("settings.region.searchPlaceholder")}
+                        value={regionSearch}
+                        onChange={(e) => setRegionSearch(e.target.value)}
+                        autoFocus
+                      />
+                      {regionSearch && (
+                        <button className="region-dropdown-clear" onClick={() => setRegionSearch("")} type="button">
+                          <X size={12} />
+                        </button>
+                      )}
+                    </div>
+                    <button
+                      className="region-ping-refresh"
+                      onClick={runPingTest}
+                      disabled={isPinging}
+                      type="button"
+                      title={t("settings.region.refreshPing")}
+                    >
+                      {isPinging ? (
+                        <MotionSpinner size={14} label={t("accessibility.testingRegions")} />
+                      ) : (
+                        <RefreshCw size={14} />
+                      )}
+                    </button>
+                  </div>
+
+                  <div className="region-dropdown-list">
+                    <button
+                      className={`region-dropdown-item ${!settings.region ? "active" : ""}`}
+                      onClick={() => {
+                        handleChange("region", "");
+                        setRegionDropdownOpen(false);
+                        setRegionSearch("");
+                      }}
+                      type="button"
+                    >
+                      <Sparkles size={14} className="region-item-icon" />
+                      <span className="region-name-with-badge">
+                        <span className="region-item-name">{t("settings.region.autoBest")}</span>
+                      </span>
+                      {bestRegionUrl && (() => {
+                        const bestRegion = regions.find(r => r.url === bestRegionUrl);
+                        const bestPing = pingResults.get(bestRegionUrl);
+                        if (bestRegion && bestPing !== undefined && bestPing !== null) {
+                          return (
+                            <span className="region-auto-best-details">
+                              <span className="region-auto-best-name">{bestRegion.name}</span>
+                              <span className={`region-ping-value ${getRegionPingQuality(bestPing)}`}>{bestPing}ms</span>
+                            </span>
+                          );
+                        }
+                        return null;
+                      })()}
+                      <span className={`region-check-slot ${!settings.region ? "is-selected" : ""}`} aria-hidden="true">
+                        <Check size={15} className="region-check" />
+                      </span>
+                    </button>
+
+                    {filteredRegions.map((region) => {
+                      const pingValue = pingResults.get(region.url);
+                      return (
+                        <button
+                          key={region.url}
+                          className={`region-dropdown-item ${settings.region === region.url ? "active" : ""}`}
+                          onClick={() => {
+                            handleChange("region", region.url);
+                            setRegionDropdownOpen(false);
+                            setRegionSearch("");
+                          }}
+                          type="button"
+                        >
+                          <Globe size={14} className="region-item-icon" />
+                          <span className="region-name-with-badge">
+                            <span className="region-item-name">{region.name}</span>
+                            {region.url === bestRegionUrl && (
+                              <span className="region-best-badge">{t("app.labels.best")}</span>
+                            )}
+                          </span>
+                          <span className="region-ping">
+                            {isPinging ? (
+                              <MotionSpinner size={12} label={t("accessibility.testingRegions")} />
+                            ) : pingValue !== undefined && pingValue !== null ? (
+                              <span className={`region-ping-value ${getRegionPingQuality(pingValue)}`}>{pingValue}ms</span>
+                            ) : (
+                              <span className="region-ping-unavailable">-</span>
+                            )}
+                          </span>
+                          <span className={`region-check-slot ${settings.region === region.url ? "is-selected" : ""}`} aria-hidden="true">
+                            <Check size={15} className="region-check" />
+                          </span>
+                        </button>
+                      );
+                    })}
+
+                    {filteredRegions.length === 0 && regions.length > 0 && (
+                      <div className="region-dropdown-empty">{t("settings.region.noRegionsMatch", { query: regionSearch })}</div>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
             </div>
 
