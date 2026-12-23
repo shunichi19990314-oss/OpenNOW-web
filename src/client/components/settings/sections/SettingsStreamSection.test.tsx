@@ -67,6 +67,68 @@ describe("settings › stream › region selector", () => {
   });
 });
 
+describe("settings › stream › video group", () => {
+  function renderVideo(target: Settings): string {
+    return renderToStaticMarkup(
+      <SettingsStreamSection
+        settings={target}
+        regions={REGIONS}
+        showAll={false}
+        showStreamRegion={false}
+        showStreamVideo
+        showStreamCodecDiagnostics={false}
+        handleChange={() => {}}
+        codecResults={null}
+        codecTesting={false}
+        onRunCodecTest={async () => {}}
+        entitledResolutions={[]}
+        subscriptionInfoLoaded={false}
+        subscriptionLoading={false}
+      />,
+    );
+  }
+
+  it("exposes the Cloud G-Sync request toggle next to L4S", () => {
+    // enableCloudGsync is consumed by the session builder / server feature
+    // negotiation but had no row in the web UI — only a backup-file edit
+    // could flip it. It now sits with its L4S sibling in the Video group.
+    const markup = renderVideo(settings());
+    expect(markup).toContain(ja.settings.video.cloudGsync);
+    expect(markup).toContain(ja.settings.video.cloudGsyncHint);
+    expect(markup).toContain(ja.settings.video.experimentalL4SRequest);
+  });
+
+  it("follows the stored Cloud G-Sync value", () => {
+    const markup = renderVideo(settings({ enableCloudGsync: true }));
+    expect(markup).toContain('checked=""');
+  });
+
+  it("shows the adaptive-bitrate row exactly once, in the Video group", () => {
+    // The row used to live in the Region group; it now sits with the bitrate
+    // slider it modulates. Region-only rendering must not duplicate it.
+    const both = renderToStaticMarkup(
+      <SettingsStreamSection
+        settings={settings()}
+        regions={REGIONS}
+        showAll={false}
+        showStreamRegion
+        showStreamVideo
+        showStreamCodecDiagnostics={false}
+        handleChange={() => {}}
+        codecResults={null}
+        codecTesting={false}
+        onRunCodecTest={async () => {}}
+        entitledResolutions={[]}
+        subscriptionInfoLoaded={false}
+        subscriptionLoading={false}
+      />,
+    );
+    expect(both.split(ja.settings.adaptiveBitrate).length - 1).toBe(1);
+    expect(renderVideo(settings())).toContain(ja.settings.adaptiveBitrate);
+    expect(render(settings())).not.toContain(ja.settings.adaptiveBitrate);
+  });
+});
+
 describe("settings › stream › region ping quality bands", () => {
   // Latency is a full HTTPS fetch (DNS + TLS + first byte), so a domestic
   // region reads ~100ms. The old <=50/<=100 bands labelled even the best

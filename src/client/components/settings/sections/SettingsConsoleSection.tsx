@@ -11,6 +11,8 @@ export interface SettingsConsoleSectionProps {
   handleChange: <K extends keyof Settings>(key: K, value: Settings[K]) => void;
   /** True while the console shell is the active one. */
   consoleModeActive: boolean;
+  /** Label keys of rows the settings search matched; those rows get a ring. */
+  highlightedSettingKeys?: ReadonlySet<string>;
 }
 
 /**
@@ -26,8 +28,11 @@ export function SettingsConsoleSection({
   showAll,
   handleChange,
   consoleModeActive,
+  highlightedSettingKeys,
 }: SettingsConsoleSectionProps): JSX.Element {
   const { t } = useTranslation();
+  const matchedClass = (labelKey: string): string =>
+    highlightedSettingKeys?.has(labelKey) ? " settings-row--matched" : "";
 
   return (
     <section className="settings-section">
@@ -40,7 +45,7 @@ export function SettingsConsoleSection({
         </div>
       </div>
       <div className="settings-rows">
-        <div className="settings-row">
+        <div className={`settings-row${matchedClass("settings.console.shellMode")}`}>
           <label className="settings-label">
             {t("settings.console.shellMode")}
             <span className="settings-hint">{t("settings.console.switchHint")}</span>
@@ -67,7 +72,7 @@ export function SettingsConsoleSection({
           </div>
         </div>
 
-        <div className="settings-row">
+        <div className={`settings-row${matchedClass("settings.console.startInConsole")}`}>
           <label className="settings-label">
             {t("settings.console.startInConsole")}
             <span className="settings-hint">{t("settings.console.startInConsoleHint")}</span>

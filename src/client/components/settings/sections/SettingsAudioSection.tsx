@@ -8,10 +8,14 @@ export interface SettingsAudioSectionProps {
   settings: Settings;
   showAll: boolean;
   handleChange: <K extends keyof Settings>(key: K, value: Settings[K]) => void;
+  /** Label keys of rows the settings search matched; those rows get a ring. */
+  highlightedSettingKeys?: ReadonlySet<string>;
 }
 
-export function SettingsAudioSection({ settings, showAll, handleChange }: SettingsAudioSectionProps): JSX.Element {
+export function SettingsAudioSection({ settings, showAll, handleChange, highlightedSettingKeys }: SettingsAudioSectionProps): JSX.Element {
   const { locale, t } = useTranslation();
+  const matchedClass = (labelKey: string): string =>
+    highlightedSettingKeys?.has(labelKey) ? " settings-row--matched" : "";
   const [microphoneDevices, setMicrophoneDevices] = useState<MediaDeviceInfo[]>([]);
   const [microphonePermissionError, setMicrophonePermissionError] = useState<string | null>(null);
   const [microphoneModeDropdownOpen, setMicrophoneModeDropdownOpen] = useState(false);
@@ -158,7 +162,7 @@ export function SettingsAudioSection({ settings, showAll, handleChange }: Settin
         <h2>{t("settings.audio.title")}</h2>
       </div>
         <div className="settings-rows">
-          <div className="settings-row">
+          <div className={`settings-row${matchedClass("settings.audio.microphone")}`}>
             <label className="settings-label">
               {t("settings.audio.microphone")}
               <span className="settings-hint">{t("settings.audio.microphoneHint")}</span>
@@ -199,7 +203,7 @@ export function SettingsAudioSection({ settings, showAll, handleChange }: Settin
           </div>
 
           {settings.microphoneMode !== "disabled" && (
-            <div className="settings-row">
+            <div className={`settings-row${matchedClass("settings.audio.microphoneDevice")}`}>
               <label className="settings-label">
                 <div className="flex items-center gap-2">
                   <Mic size={14} />

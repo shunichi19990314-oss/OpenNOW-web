@@ -45,7 +45,7 @@ export function SettingsGameSection({
         <h2>{t("settings.game.title")}</h2>
       </div>
       <div className="settings-rows">
-        <div className="settings-row">
+        <div className={`settings-row${highlightedSettingKeys?.has("settings.game.language") ? " settings-row--matched" : ""}`}>
           <label className="settings-label">
             {t("settings.game.language")}
             <span className="settings-hint">{t("settings.game.inGameLanguageHint")}</span>
@@ -111,7 +111,7 @@ export function SettingsGameSection({
             </span>
           )}
         </div>
-        <div className="settings-row settings-row--column">
+        <div className={`settings-row settings-row--column${highlightedSettingKeys?.has("settings.game.persistInGameSettings") ? " settings-row--matched" : ""}`}>
           <div className="settings-row-top settings-row-top--compact">
             <label className="settings-label settings-label--wrap">
               <span className="settings-label-title">

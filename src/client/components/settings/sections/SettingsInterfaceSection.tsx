@@ -1,4 +1,4 @@
-import { Check, Monitor } from "lucide-react";
+import { Check, Monitor, MonitorPlay, Timer } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
 import type { Settings } from "@shared/gfn";
 import { getAccentColorSwatch } from "../../../lib/uiCustomization";
@@ -22,15 +22,19 @@ export interface SettingsInterfaceSectionProps {
   showAll: boolean;
   handleChange: <K extends keyof Settings>(key: K, value: Settings[K]) => void;
   onSaved: () => void;
+  /** Label keys of rows the settings search matched; those rows get a ring. */
+  highlightedSettingKeys?: ReadonlySet<string>;
 }
 
-export function SettingsInterfaceSection({ settings, showAll, handleChange, onSaved }: SettingsInterfaceSectionProps): JSX.Element {
+export function SettingsInterfaceSection({ settings, showAll, handleChange, onSaved, highlightedSettingKeys }: SettingsInterfaceSectionProps): JSX.Element {
   const { locale, availableLocales, setLocale, t } = useTranslation();
   const [appLanguageDropdownOpen, setAppLanguageDropdownOpen] = useState(false);
   const appLanguageDropdownRef = useRef<HTMLDivElement | null>(null);
   const [accentColorDropdownOpen, setAccentColorDropdownOpen] = useState(false);
   const accentColorDropdownRef = useRef<HTMLDivElement | null>(null);
   const posterSizePercent = Math.round(settings.posterSizeScale * 100);
+  const matchedClass = (labelKey: string): string =>
+    highlightedSettingKeys?.has(labelKey) ? " settings-row--matched" : "";
 
   // Sort by the endonym the visitor actually reads, not by locale code: the
   // previous order interleaved scripts (日本語, 한국어 before Nederlands).
@@ -86,7 +90,7 @@ export function SettingsInterfaceSection({ settings, showAll, handleChange, onSa
           <h2>{t("settings.interface.appearance")}</h2>
         </div>
         <div className="settings-rows">
-          <div className="settings-row">
+          <div className={`settings-row${matchedClass("settings.interface.appLanguage")}`}>
             <label className="settings-label">
               {t("settings.interface.appLanguage")}
               <span className="settings-hint">{t("settings.interface.appLanguageHint")}</span>
@@ -120,7 +124,7 @@ export function SettingsInterfaceSection({ settings, showAll, handleChange, onSa
             </div>
           </div>
 
-          <div className="settings-row">
+          <div className={`settings-row${matchedClass("settings.interface.theme")}`}>
             <label className="settings-label" htmlFor="appTheme">
               {t("settings.interface.theme")}
               <span className="settings-hint">{t("settings.interface.themeHint")}</span>
@@ -138,7 +142,7 @@ export function SettingsInterfaceSection({ settings, showAll, handleChange, onSa
             />
           </div>
 
-          <div className="settings-row">
+          <div className={`settings-row${matchedClass("settings.interface.translucentUI")}`}>
             <label className="settings-label">
               {t("settings.interface.translucentUI")}
               <span className="settings-hint">{t("settings.interface.translucentUIHint")}</span>
@@ -153,7 +157,7 @@ export function SettingsInterfaceSection({ settings, showAll, handleChange, onSa
             </label>
           </div>
 
-          <div className="settings-row settings-row--stacked">
+          <div className={`settings-row settings-row--stacked${matchedClass("settings.interface.themePack")}`}>
             <label className="settings-label">
               {t("settings.interface.themePack")}
               <span className="settings-hint">{t("settings.interface.themePackHint")}</span>
@@ -192,7 +196,7 @@ export function SettingsInterfaceSection({ settings, showAll, handleChange, onSa
             </div>
           </div>
 
-          <div className="settings-row">
+          <div className={`settings-row${matchedClass("settings.interface.accentOverride")}`}>
             <label className="settings-label">
               {t("settings.interface.accentOverride")}
               <span className="settings-hint">{t("settings.interface.accentOverrideHint")}</span>
@@ -207,7 +211,7 @@ export function SettingsInterfaceSection({ settings, showAll, handleChange, onSa
             </label>
           </div>
 
-          <div className="settings-row">
+          <div className={`settings-row${matchedClass("settings.interface.accentColor")}`}>
             <label className="settings-label">
               {t("settings.interface.accentColor")}
               <span className="settings-hint">{t("settings.interface.accentColorHint")}</span>
@@ -217,6 +221,7 @@ export function SettingsInterfaceSection({ settings, showAll, handleChange, onSa
                 type="button"
                 className={`settings-dropdown-selected ${accentColorDropdownOpen ? "open" : ""}`}
                 onClick={() => setAccentColorDropdownOpen((open) => !open)}
+                disabled={!settings.themeAccentOverride}
               >
                 <span className="settings-dropdown-selected-name" style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
                   <span
@@ -275,100 +280,7 @@ export function SettingsInterfaceSection({ settings, showAll, handleChange, onSa
             </div>
           </div>
 
-          {/* Appearance toggles */}
-          <div className="settings-toggle-grid">
-            <div className="settings-row">
-              <label className="settings-label">
-                {t("settings.interface.hideStreamOverlayButtons")}
-                <span className="settings-hint">{t("settings.interface.hideStreamOverlayButtonsHint")}</span>
-              </label>
-              <label className="settings-toggle">
-                <input
-                  type="checkbox"
-                  checked={settings.hideStreamButtons}
-                  onChange={(e) => handleChange("hideStreamButtons", e.target.checked)}
-                />
-                <span className="settings-toggle-track" />
-              </label>
-            </div>
-
-            <div className="settings-row">
-              <label className="settings-label">
-                {t("settings.interface.showStatsOnStreamLaunch")}
-                <span className="settings-hint">{t("settings.interface.showStatsOnStreamLaunchHint")}</span>
-              </label>
-              <label className="settings-toggle">
-                <input
-                  type="checkbox"
-                  checked={settings.showStatsOnLaunch}
-                  onChange={(e) => handleChange("showStatsOnLaunch", e.target.checked)}
-                />
-                <span className="settings-toggle-track" />
-              </label>
-            </div>
-
-            <div className="settings-row">
-              <label className="settings-label">
-                {t("settings.interface.hideServerSelector")}
-                <span className="settings-hint">{t("settings.interface.hideServerSelectorHint")}</span>
-              </label>
-              <label className="settings-toggle">
-                <input
-                  type="checkbox"
-                  checked={settings.hideServerSelector}
-                  onChange={(e) => handleChange("hideServerSelector", e.target.checked)}
-                />
-                <span className="settings-toggle-track" />
-              </label>
-            </div>
-
-            <div className="settings-row">
-              <label className="settings-label">
-                {t("settings.interface.showAntiAfkIndicator")}
-                <span className="settings-hint">{t("settings.interface.showAntiAfkIndicatorHint")}</span>
-              </label>
-              <label className="settings-toggle">
-                <input
-                  type="checkbox"
-                  checked={settings.showAntiAfkIndicator}
-                  onChange={(e) => handleChange("showAntiAfkIndicator", e.target.checked)}
-                />
-                <span className="settings-toggle-track" />
-              </label>
-            </div>
-
-            <div className="settings-row">
-              <label className="settings-label">
-                {t("settings.interface.autoFullScreen")}
-                <span className="settings-hint">{t("settings.interface.autoFullScreenHint")}</span>
-              </label>
-              <label className="settings-toggle">
-                <input
-                  type="checkbox"
-                  checked={settings.autoFullScreen}
-                  onChange={(e) => handleChange("autoFullScreen", e.target.checked)}
-                />
-                <span className="settings-toggle-track" />
-              </label>
-            </div>
-
-            <div className="settings-row">
-              <label className="settings-label">
-                {t("settings.interface.escapeExitsFullscreen")}
-                <span className="settings-hint">{t("settings.interface.escapeExitsFullscreenHint")}</span>
-              </label>
-              <label className="settings-toggle">
-                <input
-                  type="checkbox"
-                  checked={Boolean(settings.allowEscapeToExitFullscreen)}
-                  onChange={(e) => handleChange("allowEscapeToExitFullscreen", e.target.checked)}
-                />
-                <span className="settings-toggle-track" />
-              </label>
-            </div>
-          </div>
-
-          <div className="settings-row settings-row--column">
+          <div className={`settings-row settings-row--column${matchedClass("settings.interface.posterSize")}`}>
             <div className="settings-row-top">
               <label className="settings-label">{t("settings.interface.posterSize")}</label>
               <span className="settings-value-badge">{posterSizePercent}%</span>
@@ -385,7 +297,121 @@ export function SettingsInterfaceSection({ settings, showAll, handleChange, onSa
             <span className="settings-subtle-hint">{t("settings.interface.posterSizeHint")}</span>
           </div>
 
-          <div className="settings-row">
+        </div>
+      </section>
+
+      {/* ── Stream display ── */}
+      <section className="settings-section">
+        {showAll && <div className="settings-section-context">{t("settings.sections.interface")}</div>}
+        <div className="settings-section-header">
+          <MonitorPlay size={18} />
+          <h2>{t("settings.interface.streamDisplay")}</h2>
+        </div>
+        <div className="settings-rows">
+          <div className="settings-toggle-grid">
+            <div className={`settings-row${matchedClass("settings.interface.hideStreamOverlayButtons")}`}>
+              <label className="settings-label">
+                {t("settings.interface.hideStreamOverlayButtons")}
+                <span className="settings-hint">{t("settings.interface.hideStreamOverlayButtonsHint")}</span>
+              </label>
+              <label className="settings-toggle">
+                <input
+                  type="checkbox"
+                  checked={settings.hideStreamButtons}
+                  onChange={(e) => handleChange("hideStreamButtons", e.target.checked)}
+                />
+                <span className="settings-toggle-track" />
+              </label>
+            </div>
+
+            <div className={`settings-row${matchedClass("settings.interface.showStatsOnStreamLaunch")}`}>
+              <label className="settings-label">
+                {t("settings.interface.showStatsOnStreamLaunch")}
+                <span className="settings-hint">{t("settings.interface.showStatsOnStreamLaunchHint")}</span>
+              </label>
+              <label className="settings-toggle">
+                <input
+                  type="checkbox"
+                  checked={settings.showStatsOnLaunch}
+                  onChange={(e) => handleChange("showStatsOnLaunch", e.target.checked)}
+                />
+                <span className="settings-toggle-track" />
+              </label>
+            </div>
+
+            <div className={`settings-row${matchedClass("settings.interface.hideServerSelector")}`}>
+              <label className="settings-label">
+                {t("settings.interface.hideServerSelector")}
+                <span className="settings-hint">{t("settings.interface.hideServerSelectorHint")}</span>
+              </label>
+              <label className="settings-toggle">
+                <input
+                  type="checkbox"
+                  checked={settings.hideServerSelector}
+                  onChange={(e) => handleChange("hideServerSelector", e.target.checked)}
+                />
+                <span className="settings-toggle-track" />
+              </label>
+            </div>
+
+            <div className={`settings-row${matchedClass("settings.interface.showAntiAfkIndicator")}`}>
+              <label className="settings-label">
+                {t("settings.interface.showAntiAfkIndicator")}
+                <span className="settings-hint">{t("settings.interface.showAntiAfkIndicatorHint")}</span>
+              </label>
+              <label className="settings-toggle">
+                <input
+                  type="checkbox"
+                  checked={settings.showAntiAfkIndicator}
+                  onChange={(e) => handleChange("showAntiAfkIndicator", e.target.checked)}
+                />
+                <span className="settings-toggle-track" />
+              </label>
+            </div>
+
+            <div className={`settings-row${matchedClass("settings.interface.autoFullScreen")}`}>
+              <label className="settings-label">
+                {t("settings.interface.autoFullScreen")}
+                <span className="settings-hint">{t("settings.interface.autoFullScreenHint")}</span>
+              </label>
+              <label className="settings-toggle">
+                <input
+                  type="checkbox"
+                  checked={settings.autoFullScreen}
+                  onChange={(e) => handleChange("autoFullScreen", e.target.checked)}
+                />
+                <span className="settings-toggle-track" />
+              </label>
+            </div>
+
+            <div className={`settings-row${matchedClass("settings.interface.escapeExitsFullscreen")}`}>
+              <label className="settings-label">
+                {t("settings.interface.escapeExitsFullscreen")}
+                <span className="settings-hint">{t("settings.interface.escapeExitsFullscreenHint")}</span>
+              </label>
+              <label className="settings-toggle">
+                <input
+                  type="checkbox"
+                  checked={Boolean(settings.allowEscapeToExitFullscreen)}
+                  onChange={(e) => handleChange("allowEscapeToExitFullscreen", e.target.checked)}
+                />
+                <span className="settings-toggle-track" />
+              </label>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      {/* ── Session timer ── */}
+      <section className="settings-section">
+        {showAll && <div className="settings-section-context">{t("settings.sections.interface")}</div>}
+        <div className="settings-section-header">
+          <Timer size={18} />
+          <h2>{t("settings.interface.sessionTimer")}</h2>
+        </div>
+        <div className="settings-rows">
+          <div className={`settings-row${matchedClass("settings.interface.showSessionTimeRemainingInStatsOverlay")}`}>
             <label className="settings-label">
               {t("settings.interface.showSessionTimeRemainingInStatsOverlay")}
               <span className="settings-hint">{t("settings.interface.showSessionTimeRemainingInStatsOverlayHint")}</span>
@@ -401,7 +427,7 @@ export function SettingsInterfaceSection({ settings, showAll, handleChange, onSa
           </div>
 
           {/* Session Counter */}
-          <div className="settings-row">
+          <div className={`settings-row${matchedClass("settings.interface.sessionElapsedCounter")}`}>
             <label className="settings-label">
               {t("settings.interface.sessionElapsedCounter")}
               <span className="settings-hint">{t("settings.interface.sessionElapsedCounterHint")}</span>
@@ -418,7 +444,7 @@ export function SettingsInterfaceSection({ settings, showAll, handleChange, onSa
 
           {settings.sessionCounterEnabled && (
             <>
-              <div className="settings-row settings-row--column">
+              <div className={`settings-row settings-row--column${matchedClass("settings.interface.sessionTimerReappear")}`}>
                 <div className="settings-row-top">
                   <label className="settings-label">{t("settings.interface.sessionTimerReappear")}</label>
                   <span className="settings-value-badge">
@@ -439,7 +465,7 @@ export function SettingsInterfaceSection({ settings, showAll, handleChange, onSa
                 <span className="settings-subtle-hint">{t("settings.interface.sessionTimerReappearHint")}</span>
               </div>
 
-              <div className="settings-row settings-row--column">
+              <div className={`settings-row settings-row--column${matchedClass("settings.interface.sessionTimerVisibleTime")}`}>
                 <div className="settings-row-top">
                   <label className="settings-label">{t("settings.interface.sessionTimerVisibleTime")}</label>
                   <span className="settings-value-badge">

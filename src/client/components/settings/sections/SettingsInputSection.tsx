@@ -19,10 +19,14 @@ export interface SettingsInputSectionProps {
   settings: Settings;
   showAll: boolean;
   handleChange: <K extends keyof Settings>(key: K, value: Settings[K]) => void;
+  /** Label keys of rows the settings search matched; those rows get a ring. */
+  highlightedSettingKeys?: ReadonlySet<string>;
 }
 
-export function SettingsInputSection({ settings, showAll, handleChange }: SettingsInputSectionProps): JSX.Element {
+export function SettingsInputSection({ settings, showAll, handleChange, highlightedSettingKeys }: SettingsInputSectionProps): JSX.Element {
   const { t } = useTranslation();
+  const matchedClass = (labelKey: string): string =>
+    highlightedSettingKeys?.has(labelKey) ? " settings-row--matched" : "";
   const [toggleStatsInput, setToggleStatsInput] = useState(settings.shortcutToggleStats);
   const [togglePointerLockInput, setTogglePointerLockInput] = useState(settings.shortcutTogglePointerLock);
   const [toggleFullscreenInput, setToggleFullscreenInput] = useState(settings.shortcutToggleFullscreen);
@@ -289,7 +293,11 @@ export function SettingsInputSection({ settings, showAll, handleChange }: Settin
         <h2>{t("settings.input.title")}</h2>
       </div>
       <div className="settings-rows">
-        <div className="settings-row">
+        {/* Gyroscope and Steam Controller compatibility toggles were removed:
+            nothing in the web client consumes enableGyroscopeControls or
+            steamControllerCompatibilityMode (desktop-only inputs). The keys
+            remain in the Settings schema for backup compatibility. */}
+        <div className={`settings-row${matchedClass("settings.input.clipboardPaste")}`}>
           <label className="settings-label">{t("settings.input.clipboardPaste")}</label>
           <label className="settings-toggle">
             <input
@@ -301,27 +309,7 @@ export function SettingsInputSection({ settings, showAll, handleChange }: Settin
           </label>
         </div>
 
-        <div className="settings-row settings-row--column">
-          <div className="settings-row-top settings-row-top--compact">
-            <label className="settings-label settings-label--wrap">
-              <span className="settings-label-title">
-                {t("settings.input.gyroscopeControls")}
-                <span className="settings-inline-badge settings-inline-badge--beta">{t("app.labels.beta")}</span>
-              </span>
-            </label>
-            <label className="settings-toggle">
-              <input
-                type="checkbox"
-                checked={settings.enableGyroscopeControls}
-                onChange={(e) => handleChange("enableGyroscopeControls", e.target.checked)}
-              />
-              <span className="settings-toggle-track" />
-            </label>
-          </div>
-          <span className="settings-subtle-hint">{t("settings.input.gyroscopeControlsHint")}</span>
-        </div>
-
-        <div className="settings-row settings-row--column">
+        <div className={`settings-row settings-row--column${matchedClass("settings.input.interactionMode")}`}>
           <div className="settings-row-top">
             <label className="settings-label settings-label--wrap">
               <span className="settings-label-title">
@@ -350,7 +338,7 @@ export function SettingsInputSection({ settings, showAll, handleChange }: Settin
           </span>
         </div>
 
-        <div className="settings-row settings-row--column">
+        <div className={`settings-row settings-row--column${matchedClass("settings.input.touchGamepad")}`}>
           <div className="settings-row-top settings-row-top--compact">
             <label className="settings-label settings-label--wrap">
               <span className="settings-label-title">
@@ -369,29 +357,7 @@ export function SettingsInputSection({ settings, showAll, handleChange }: Settin
           <span className="settings-subtle-hint">{t("settings.input.touchGamepadHint")}</span>
         </div>
 
-        {isMac && (
-          <div className="settings-row settings-row--column">
-            <div className="settings-row-top settings-row-top--compact">
-              <label className="settings-label settings-label--wrap">
-                <span className="settings-label-title">
-                  {t("settings.input.steamControllerCompatibilityMode")}
-                  <span className="settings-inline-badge settings-inline-badge--beta">{t("app.labels.experimental")}</span>
-                </span>
-              </label>
-              <label className="settings-toggle">
-                <input
-                  type="checkbox"
-                  checked={settings.steamControllerCompatibilityMode}
-                  onChange={(e) => handleChange("steamControllerCompatibilityMode", e.target.checked)}
-                />
-                <span className="settings-toggle-track" />
-              </label>
-            </div>
-            <span className="settings-subtle-hint">{t("settings.input.steamControllerCompatibilityModeHint")}</span>
-          </div>
-        )}
-
-        <div className="settings-row settings-row--column">
+        <div className={`settings-row settings-row--column${matchedClass("settings.input.nativeCursorOverlay")}`}>
           <div className="settings-row-top settings-row-top--compact">
             <label className="settings-label settings-label--wrap">
               <span className="settings-label-title">
@@ -411,7 +377,7 @@ export function SettingsInputSection({ settings, showAll, handleChange }: Settin
           <span className="settings-subtle-hint">{t("settings.input.nativeCursorOverlayHint")}</span>
         </div>
 
-        <div className="settings-row settings-row--top-aligned">
+        <div className={`settings-row settings-row--top-aligned${matchedClass("settings.game.keyboardLayout")}`}>
           <label className="settings-label settings-label--wrap">
             {t("settings.game.keyboardLayout")}
             <span className="settings-hint">{t("settings.input.keyboardLayoutHint")}</span>
@@ -449,7 +415,7 @@ export function SettingsInputSection({ settings, showAll, handleChange }: Settin
         </div>
 
         {/* Mouse Sensitivity */}
-        <div className="settings-row settings-row--column">
+        <div className={`settings-row settings-row--column${matchedClass("settings.input.mouseSensitivity")}`}>
           <div className="settings-row-top">
             <label className="settings-label">{t("settings.input.mouseSensitivity")}</label>
             <span className="settings-value-badge">{settings.mouseSensitivity.toFixed(2)}x</span>
@@ -481,7 +447,7 @@ export function SettingsInputSection({ settings, showAll, handleChange }: Settin
           <span className="settings-subtle-hint">{t("settings.input.mouseSensitivityHint")}</span>
         </div>
 
-        <div className="settings-row settings-row--column">
+        <div className={`settings-row settings-row--column${matchedClass("settings.input.mouseAccelerator")}`}>
           <div className="settings-row-top">
             <label className="settings-label">{t("settings.input.mouseAccelerator")}</label>
             <span className="settings-value-badge">{Math.round(settings.mouseAcceleration)}%</span>
@@ -516,7 +482,7 @@ export function SettingsInputSection({ settings, showAll, handleChange }: Settin
         </div>
 
         {/* Shortcuts */}
-        <div className="settings-row settings-row--column">
+        <div className={`settings-row settings-row--column${matchedClass("settings.input.shortcuts")}`}>
           <div className="settings-row-top">
             <label className="settings-label">{t("settings.input.shortcuts")}</label>
             <div className="settings-shortcut-actions">
