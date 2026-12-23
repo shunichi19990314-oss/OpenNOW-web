@@ -12,6 +12,8 @@ export interface SettingsRecordingSectionProps {
   handleChange: <K extends keyof Settings>(key: K, value: Settings[K]) => void;
   /** Opens the Captures page, where screenshots and clips are listed. */
   onOpenCaptures?: () => void;
+  /** Label keys of rows the settings search matched; those rows get a ring. */
+  highlightedSettingKeys?: ReadonlySet<string>;
 }
 
 /**
@@ -27,12 +29,15 @@ export function SettingsRecordingSection({
   showAll,
   handleChange,
   onOpenCaptures,
+  highlightedSettingKeys,
 }: SettingsRecordingSectionProps): JSX.Element {
   const { t } = useTranslation();
   // Shortcuts are formatted with ⌘ only on a Mac; the platform check keeps the
   // labels the same as the Controls section's.
   const isMac = typeof navigator !== "undefined" && /mac/i.test(navigator.platform);
   const recordingBitrate = settings.recordingBitrateMbps;
+  const matchedClass = (labelKey: string): string =>
+    highlightedSettingKeys?.has(labelKey) ? " settings-row--matched" : "";
 
   return (
     <section className="settings-section">
@@ -45,7 +50,7 @@ export function SettingsRecordingSection({
         </div>
       </div>
       <div className="settings-rows">
-        <div className="settings-row settings-row--column">
+        <div className={`settings-row settings-row--column${matchedClass("settings.video.recordingBitrate")}`}>
           <div className="settings-row-top">
             <label className="settings-label">{t("settings.video.recordingBitrate")}</label>
             <span className="settings-value-badge">
@@ -81,7 +86,7 @@ export function SettingsRecordingSection({
           <span className="settings-subtle-hint">{t("settings.video.recordingBitrateHint")}</span>
         </div>
 
-        <div className="settings-row">
+        <div className={`settings-row${matchedClass("settings.recording.screenshotShortcut")}`}>
           <label className="settings-label">
             {t("settings.recording.screenshotShortcut")}
             <span className="settings-hint">{t("settings.recording.screenshotShortcutHint")}</span>
@@ -91,7 +96,7 @@ export function SettingsRecordingSection({
           </span>
         </div>
 
-        <div className="settings-row">
+        <div className={`settings-row${matchedClass("settings.recording.recordingShortcut")}`}>
           <label className="settings-label">
             {t("settings.recording.recordingShortcut")}
             <span className="settings-hint">{t("settings.recording.recordingShortcutHint")}</span>
@@ -101,7 +106,7 @@ export function SettingsRecordingSection({
           </span>
         </div>
 
-        <div className="settings-row">
+        <div className={`settings-row${matchedClass("settings.recording.openCaptures")}`}>
           <label className="settings-label">
             {t("settings.recording.openCaptures")}
             <span className="settings-hint">{t("settings.recording.openCapturesHint")}</span>

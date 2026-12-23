@@ -25,7 +25,6 @@ import {
   saveStoredRegionPingResults,
 } from "../../../utils/pingResultsStorage";
 import {
-  accelerationOptions,
   codecOptions,
   colorQualityOptions,
   getFpsForResolution,
@@ -63,6 +62,8 @@ export interface SettingsStreamSectionProps {
   subscriptionInfoLoaded: boolean;
   subscriptionLoading: boolean;
   onBlockingOverlayChange?: (blocking: boolean) => void;
+  /** Label keys of rows the settings search matched; those rows get a ring. */
+  highlightedSettingKeys?: ReadonlySet<string>;
 }
 
 export function SettingsStreamSection({
@@ -80,6 +81,7 @@ export function SettingsStreamSection({
   subscriptionInfoLoaded,
   subscriptionLoading,
   onBlockingOverlayChange,
+  highlightedSettingKeys,
 }: SettingsStreamSectionProps): JSX.Element {
   const { locale, t } = useTranslation();
   const [regionSearch, setRegionSearch] = useState("");
@@ -89,6 +91,8 @@ export function SettingsStreamSection({
   const [codecAdvancedOpen, setCodecAdvancedOpen] = useState(false);
   const [resolutionDropdownOpen, setResolutionDropdownOpen] = useState(false);
   const resolutionDropdownRef = useRef<HTMLDivElement | null>(null);
+  const matchedClass = (labelKey: string): string =>
+    highlightedSettingKeys?.has(labelKey) ? " settings-row--matched" : "";
 
   const initialPingResults = useMemo(() => loadStoredRegionPingResults(), []);
   const [pingResults, setPingResults] = useState<Map<string, number | null>>(initialPingResults ?? new Map());
@@ -390,7 +394,7 @@ export function SettingsStreamSection({
             <h2>{t("settings.region.title")}</h2>
           </div>
           <div className="settings-rows">
-            <div className="settings-row settings-row--column settings-row--region">
+            <div className={`settings-row settings-row--column settings-row--region${matchedClass("settings.region.title")}`}>
             <div className="region-selector" ref={regionSelectorRef}>
               <button
                 className={`region-selected ${regionDropdownOpen ? "open" : ""}`}
@@ -546,7 +550,7 @@ export function SettingsStreamSection({
             </div>
             </div>
 
-            <div className="settings-row">
+            <div className={`settings-row${matchedClass("settings.queueNotifications")}`}>
               <label className="settings-label">
                 {t("settings.queueNotifications")}
                 <span className="settings-hint">{t("settings.queueNotificationsHint")}</span>
@@ -556,21 +560,6 @@ export function SettingsStreamSection({
                   type="checkbox"
                   checked={settings.queueNotifications}
                   onChange={(e) => handleChange("queueNotifications", e.target.checked)}
-                />
-                <span className="settings-toggle-track" />
-              </label>
-            </div>
-
-            <div className="settings-row">
-              <label className="settings-label">
-                {t("settings.adaptiveBitrate")}
-                <span className="settings-hint">{t("settings.adaptiveBitrateHint")}</span>
-              </label>
-              <label className="settings-toggle">
-                <input
-                  type="checkbox"
-                  checked={settings.adaptiveBitrate}
-                  onChange={(e) => handleChange("adaptiveBitrate", e.target.checked)}
                 />
                 <span className="settings-toggle-track" />
               </label>
@@ -613,7 +602,7 @@ export function SettingsStreamSection({
               </div>
             )}
 
-            <div className="settings-row settings-row--column settings-row--connection-test">
+            <div className={`settings-row settings-row--column settings-row--connection-test${matchedClass("settings.connectionTest.title")}`}>
               <label className="settings-label settings-label--with-icon">
                 <Gauge size={15} className="settings-label-icon" />
                 {t("settings.connectionTest.title")}
@@ -703,7 +692,7 @@ export function SettingsStreamSection({
       </div>
       <div className="settings-rows">
         {/* Resolution — grouped dropdown */}
-        <div className="settings-row settings-row--column">
+        <div className={`settings-row settings-row--column${matchedClass("settings.video.resolution")}`}>
           <label className="settings-label settings-label--with-icon">
             <ScanLine size={15} className="settings-label-icon" />
             {t("settings.video.resolution")}
@@ -752,7 +741,7 @@ export function SettingsStreamSection({
         </div>
 
         {/* FPS — dynamic or static chips */}
-        <div className="settings-row">
+        <div className={`settings-row${matchedClass("settings.video.fps")}`}>
           <label className="settings-label settings-label--with-icon">
             <Gauge size={15} className="settings-label-icon" />
             {t("settings.video.fps")}
@@ -771,7 +760,7 @@ export function SettingsStreamSection({
         </div>
 
         {/* Codec */}
-        <div className="settings-row">
+        <div className={`settings-row${matchedClass("settings.video.codec")}`}>
           <label className="settings-label settings-label--with-icon">
             <Film size={15} className="settings-label-icon" />
             {t("settings.video.codec")}
@@ -806,7 +795,7 @@ export function SettingsStreamSection({
         </div>
 
         {/* Color Quality */}
-        <div className="settings-row settings-row--column">
+        <div className={`settings-row settings-row--column${matchedClass("settings.video.colorDepth")}`}>
           <label className="settings-label settings-label--with-icon">
             <SlidersHorizontal size={15} className="settings-label-icon" />
             {t("settings.video.colorDepth")}
@@ -839,7 +828,7 @@ export function SettingsStreamSection({
         </div>
 
         {/* Bitrate slider */}
-        <div className="settings-row settings-row--column">
+        <div className={`settings-row settings-row--column${matchedClass("settings.video.maxBitrate")}`}>
           <div className="settings-row-top">
             <label className="settings-label settings-label--with-icon">
               <HardDrive size={15} className="settings-label-icon" />
@@ -867,7 +856,22 @@ export function SettingsStreamSection({
           />
         </div>
 
-        <div className="settings-row settings-row--column">
+        <div className={`settings-row${matchedClass("settings.adaptiveBitrate")}`}>
+          <label className="settings-label">
+            {t("settings.adaptiveBitrate")}
+            <span className="settings-hint">{t("settings.adaptiveBitrateHint")}</span>
+          </label>
+          <label className="settings-toggle">
+            <input
+              type="checkbox"
+              checked={settings.adaptiveBitrate}
+              onChange={(e) => handleChange("adaptiveBitrate", e.target.checked)}
+            />
+            <span className="settings-toggle-track" />
+          </label>
+        </div>
+
+        <div className={`settings-row settings-row--column${matchedClass("settings.video.sessionProxy")}`}>
           <div className="settings-row-top settings-row-top--compact">
             <label className="settings-label settings-label--wrap">
               <span className="settings-label-title">
@@ -898,7 +902,7 @@ export function SettingsStreamSection({
           )}
         </div>
 
-        <div className="settings-row settings-row--column">
+        <div className={`settings-row settings-row--column${matchedClass("settings.video.experimentalL4SRequest")}`}>
           <div className="settings-row-top settings-row-top--compact">
             <label className="settings-label settings-label--wrap">
               <span className="settings-label-title">
@@ -920,8 +924,30 @@ export function SettingsStreamSection({
           </span>
         </div>
 
+        <div className={`settings-row settings-row--column${matchedClass("settings.video.cloudGsync")}`}>
+          <div className="settings-row-top settings-row-top--compact">
+            <label className="settings-label settings-label--wrap">
+              <span className="settings-label-title">
+                {t("settings.video.cloudGsync")}
+                <span className="settings-inline-badge settings-inline-badge--beta">{t("app.labels.beta")}</span>
+              </span>
+            </label>
+            <label className="settings-toggle">
+              <input
+                type="checkbox"
+                checked={settings.enableCloudGsync}
+                onChange={(e) => handleChange("enableCloudGsync", e.target.checked)}
+              />
+              <span className="settings-toggle-track" />
+            </label>
+          </div>
+          <span className="settings-subtle-hint">
+            {t("settings.video.cloudGsyncHint")}
+          </span>
+        </div>
+
         {/* Video filters (client-side GPU shaders) */}
-        <div className="settings-row settings-row--column">
+        <div className={`settings-row settings-row--column${matchedClass("settings.videoFilters.title")}`}>
           <div className="settings-row-top settings-row-top--compact">
             <label className="settings-label settings-label--wrap">
               <span className="settings-label-title">
@@ -1012,55 +1038,11 @@ export function SettingsStreamSection({
             <h2>{t("settings.advanced")}</h2>
           </div>
           <div className="settings-rows">
-            {showStreamVideo && (
-              <>
-                <div className="settings-row settings-row--column">
-                  <label className="settings-label settings-label--with-icon">
-                    <Cpu size={15} className="settings-label-icon" />
-                    {t("settings.video.decoder")}
-                  </label>
-                  <div className="settings-chip-row">
-                    {accelerationOptions.map((option) => (
-                      <button
-                        key={`decoder-${option.value}`}
-                        className={`settings-chip ${settings.decoderPreference === option.value ? "active" : ""}`}
-                        onClick={() => handleChange("decoderPreference", option.value)}
-                      >
-                        {option.value === "auto"
-                          ? t("app.labels.auto")
-                          : option.value === "hardware"
-                            ? t("app.labels.hardware")
-                            : t("settings.video.softwareCpu")}
-                      </button>
-                    ))}
-                  </div>
-                  <span className="settings-subtle-hint">{t("settings.video.appliesAfterRestart")}</span>
-                </div>
-
-                <div className="settings-row settings-row--column">
-                  <label className="settings-label settings-label--with-icon">
-                    <Film size={15} className="settings-label-icon" />
-                    {t("settings.video.encoder")}
-                  </label>
-                  <div className="settings-chip-row">
-                    {accelerationOptions.map((option) => (
-                      <button
-                        key={`encoder-${option.value}`}
-                        className={`settings-chip ${settings.encoderPreference === option.value ? "active" : ""}`}
-                        onClick={() => handleChange("encoderPreference", option.value)}
-                      >
-                        {option.value === "auto"
-                          ? t("app.labels.auto")
-                          : option.value === "hardware"
-                            ? t("app.labels.hardware")
-                            : t("settings.video.softwareCpu")}
-                      </button>
-                    ))}
-                  </div>
-                  <span className="settings-subtle-hint">{t("settings.video.appliesAfterRestart")}</span>
-                </div>
-              </>
-            )}
+            {/* Decoder/encoder preference rows removed: in the web client
+                nothing consumes decoderPreference/encoderPreference (they only
+                surfaced in diagnostics), and their "applies after restart" hint
+                described the desktop native streamer. The Settings keys stay in
+                the schema for backup compatibility. */}
 
             {showStreamCodecDiagnostics && (
               <>

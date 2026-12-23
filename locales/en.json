@@ -857,6 +857,8 @@
       "sessionProxyHint": "Used for Nvidia games catalog, session creation, and queue polling. Streaming/signaling traffic is not proxied.",
       "experimentalL4SRequest": "Experimental L4S Request",
       "experimentalL4SRequestHint": "Request the GeForce NOW L4S streaming feature on newly created sessions. This does not change browser WebRTC behavior by itself and may be ignored by the service or network path.",
+      "cloudGsync": "Cloud G-Sync",
+      "cloudGsyncHint": "Request low-latency G-Sync pacing from the server. It is enabled automatically at high FPS.",
       "launchInConsoleMode": "Console Mode (TV / Big Picture)",
       "launchInConsoleModeHint": "Start OpenNOW fullscreen with Controller Mode enabled, like GeForce NOW's TV mode. Sessions ask NVIDIA to launch games gamepad-friendly (big picture) while Console Mode or Controller Mode is active."
     },
@@ -980,6 +982,8 @@
     },
     "interface": {
       "appearance": "Appearance",
+      "streamDisplay": "Stream display",
+      "sessionTimer": "Session timer",
       "appLanguage": "App Language",
       "appLanguageHint": "Changes OpenNOW's interface language. English is used for untranslated strings.",
       "theme": "Theme",
@@ -1230,9 +1234,9 @@
       "title": "Recording and screenshots",
       "description": "Capture quality, plus the keys that take them.",
       "screenshotShortcut": "Screenshot key",
-      "screenshotShortcutHint": "Press it during a stream to save one frame.",
+      "screenshotShortcutHint": "Press it during a stream to save one frame. Change it in the Input section's shortcuts.",
       "recordingShortcut": "Start / stop recording",
-      "recordingShortcutHint": "Press it again to finish the recording.",
+      "recordingShortcutHint": "Press it again to finish the recording. Change it in the Input section's shortcuts.",
       "openCaptures": "Open Captures",
       "openCapturesHint": "Saved screenshots and recordings are listed on the Captures page."
     },

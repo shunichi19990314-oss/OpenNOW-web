@@ -310,6 +310,7 @@ export function SettingsPage({
                   subscriptionInfoLoaded={subscriptionInfo !== null}
                   subscriptionLoading={subscriptionLoading}
                   onBlockingOverlayChange={setStreamOverlayBlocking}
+                  highlightedSettingKeys={highlightedSettingRows}
                 />
               )}
               {showGame && (
@@ -326,6 +327,7 @@ export function SettingsPage({
                   showAll={showAll}
                   handleChange={handleChange}
                   consoleModeActive={settings.controllerMode}
+                  highlightedSettingKeys={highlightedSettingRows}
                 />
               )}
               {showRecording && (
@@ -334,6 +336,7 @@ export function SettingsPage({
                   showAll={showAll}
                   handleChange={handleChange}
                   onOpenCaptures={onOpenCaptures}
+                  highlightedSettingKeys={highlightedSettingRows}
                 />
               )}
               {showAudio && (
@@ -341,6 +344,7 @@ export function SettingsPage({
                   settings={settings}
                   showAll={showAll}
                   handleChange={handleChange}
+                  highlightedSettingKeys={highlightedSettingRows}
                 />
               )}
               {showInput && (
@@ -348,6 +352,7 @@ export function SettingsPage({
                   settings={settings}
                   showAll={showAll}
                   handleChange={handleChange}
+                  highlightedSettingKeys={highlightedSettingRows}
                 />
               )}
               {showInterface && (
@@ -356,6 +361,7 @@ export function SettingsPage({
                   showAll={showAll}
                   handleChange={handleChange}
                   onSaved={markSaved}
+                  highlightedSettingKeys={highlightedSettingRows}
                 />
               )}
               {showAi && <SettingsAiSection showAll={showAll} />}
