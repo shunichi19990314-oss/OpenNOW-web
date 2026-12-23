@@ -25,9 +25,6 @@ import type {
 } from "@shared/gfn";
 import {
   buildNativeStreamerSessionContext,
-  DEFAULT_KEYBOARD_LAYOUT,
-  DEFAULT_VIDEO_SHADER_SETTINGS,
-  getDefaultStreamPreferences,
   isSessionAdsRequired,
   resolveEntitledStreamProfile,
   SAFE_FALLBACK_STREAM_PROFILE,
@@ -76,7 +73,13 @@ import type {
 import { loadStoredCodecResults, saveStoredCodecResults, testCodecSupport, type CodecTestResult } from "./lib/codecDiagnostics";
 import { clampBitrateForConnection, readNavigatorConnection } from "./lib/connectionBitrate";
 import { ensureNotificationPermission, notifyQueueFailed, notifyStreamReady } from "./lib/queueNotifier";
-import { DEVICE_STREAM_DEFAULTS, WEB_DEFAULT_SETTINGS, fitResolutionToDisplay, getAutomaticMaxBitrateMbps } from "./webDefaults";
+import {
+  DEFAULT_SHORTCUTS,
+  DEVICE_STREAM_DEFAULTS,
+  WEB_DEFAULT_SETTINGS,
+  fitResolutionToDisplay,
+  getAutomaticMaxBitrateMbps,
+} from "./webDefaults";
 import {
   detectInteractionModeFromEnvironment,
   detectTouchScreenFromEnvironment,
@@ -167,7 +170,7 @@ import { Navbar } from "./components/Navbar";
 import { HomePage } from "./components/HomePage";
 import { LibraryPage } from "./components/LibraryPage";
 import { PageErrorBoundary } from "./components/PageErrorBoundary";
-import { SettingsPage } from "./components/SettingsPage";
+import { LazySettingsPage } from "./components/LazySettingsPage";
 import { SettingsModalHost } from "./components/SettingsModalHost";
 import { StreamLoading } from "./components/StreamLoading";
 import { StreamView } from "./components/StreamView";
@@ -180,8 +183,6 @@ import { arrowKeyOf, isTypingTarget, nextGridIndex, readGridColumns } from "./li
 import { ReleaseHighlightsModal } from "./components/ReleaseHighlightsModal";
 import { overlayMotion, pageTransition, standardEase } from "./components/MotionProvider";
 import { LazyShaderAtmosphere } from "./components/LazyShaderAtmosphere";
-
-const DEFAULT_STREAM_PREFERENCES = getDefaultStreamPreferences();
 
 type AppStyle = CSSProperties & {
   "--game-poster-scale"?: string;
@@ -213,17 +214,6 @@ type ExitPromptState = { open: boolean; gameTitle: string };
 
 const isMac = navigator.platform.toLowerCase().includes("mac");
 
-const DEFAULT_SHORTCUTS = {
-  shortcutToggleStats: "F3",
-  shortcutTogglePointerLock: "F8",
-  shortcutToggleFullscreen: "F10",
-  shortcutStopStream: "Ctrl+Shift+Q",
-  shortcutToggleAntiAfk: "Ctrl+Shift+K",
-  shortcutToggleMicrophone: "Ctrl+Shift+M",
-  shortcutScreenshot: "F11",
-  shortcutToggleRecording: "F12",
-} as const;
-
 export function App(): JSX.Element {
   const { locale, t } = useTranslation();
 
@@ -242,81 +232,10 @@ export function App(): JSX.Element {
   const [sessionFullscreen, setSessionFullscreenState] = useState(false);
 
   // Settings State
-  const [settings, setSettings] = useState<Settings>({
-    resolution: DEVICE_STREAM_DEFAULTS.resolution,
-    aspectRatio: "16:9",
-    posterSizeScale: 1.05,
-    fps: 60,
-    // Device-adaptive default (webDefaults.chooseStreamDefaultsForDevice);
-    // launch-time clamping (connectionBitrate) adapts further on slow links.
-    maxBitrateMbps: DEVICE_STREAM_DEFAULTS.maxBitrateMbps,
-    recordingBitrateMbps: null,
-    streamClientMode: "web",
-    nativeStreamerBackend: "gstreamer",
-    nativeVideoBackend: "auto",
-    nativeStreamerExecutablePath: "",
-    nativeCloudGsyncMode: "auto",
-    nativeD3dFullscreenMode: "auto",
-    nativeExternalRenderer: false,
-    transportMode: "webrtc",
-    showNativeStreamerStats: false,
-    codec: DEFAULT_STREAM_PREFERENCES.codec,
-    decoderPreference: "auto",
-    encoderPreference: "auto",
-    colorQuality: DEFAULT_STREAM_PREFERENCES.colorQuality,
-    region: "",
-    sessionProxyEnabled: false,
-    sessionProxyUrl: "",
-    clipboardPaste: false,
-    enableGyroscopeControls: false,
-    steamControllerCompatibilityMode: false,
-    nativeCursorOverlay: true,
-    mouseSensitivity: 1,
-    mouseAcceleration: 1,
-    shortcutToggleStats: DEFAULT_SHORTCUTS.shortcutToggleStats,
-    shortcutTogglePointerLock: DEFAULT_SHORTCUTS.shortcutTogglePointerLock,
-    shortcutToggleFullscreen: DEFAULT_SHORTCUTS.shortcutToggleFullscreen,
-    shortcutStopStream: DEFAULT_SHORTCUTS.shortcutStopStream,
-    shortcutToggleAntiAfk: DEFAULT_SHORTCUTS.shortcutToggleAntiAfk,
-    shortcutToggleMicrophone: DEFAULT_SHORTCUTS.shortcutToggleMicrophone,
-    shortcutScreenshot: DEFAULT_SHORTCUTS.shortcutScreenshot,
-    shortcutToggleRecording: DEFAULT_SHORTCUTS.shortcutToggleRecording,
-    microphoneMode: "disabled",
-    microphoneDeviceId: "",
-    hideStreamButtons: false,
-    showAntiAfkIndicator: true,
-    showStatsOnLaunch: false,
-    hideServerSelector: false,
-    appAccentColor: "green",
-    themePack: "nocturne",
-    themeAccentOverride: false,
-    appTheme: "auto",
-    translucentUI: false,
-    controllerMode: false,
-    launchInConsoleMode: false,
-    autoFullScreen: false,
-    favoriteGameIds: [],
-    hiddenGameIds: [],
-    hideUnplayableGames: false,
-    sessionCounterEnabled: false,
-    showSessionTimeRemainingInStatsOverlay: false,
-    sessionClockShowEveryMinutes: 60,
-    sessionClockShowDurationSeconds: 30,
-    windowWidth: 1400,
-    windowHeight: 900,
-    keyboardLayout: DEFAULT_KEYBOARD_LAYOUT,
-    gameLanguage: "en_US",
-    enablePersistingInGameSettings: false,
-    enableL4S: false,
-    enableCloudGsync: false,
-    queueNotifications: true,
-    adaptiveBitrate: true,
-    touchGamepadEnabled: false,
-    // Resolved against the device on first load (`readSettings`); `desktop` is
-    // the default for everything that cannot report a touchscreen.
-    interactionMode: "desktop",
-    videoShader: { ...DEFAULT_VIDEO_SHADER_SETTINGS },
-  });
+  // Transient pre-load value only: `readSettings` (api.ts) replaces this with
+  // the persisted settings merged over WEB_DEFAULT_SETTINGS on mount, so the
+  // hand-written copy that used to live here only risked drifting from it.
+  const [settings, setSettings] = useState<Settings>(() => ({ ...WEB_DEFAULT_SETTINGS }));
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [releaseHighlightsPayload, setReleaseHighlightsPayload] = useState<ReleaseHighlightsPayload | null>(null);
   const activeSessionProxyUrl = useMemo(
@@ -4763,7 +4682,7 @@ export function App(): JSX.Element {
         onExitComplete={handleSettingsExitComplete}
       >
         {settingsMounted && (
-          <SettingsPage
+          <LazySettingsPage
             settings={settings}
             regions={regions}
             codecResults={codecResults}

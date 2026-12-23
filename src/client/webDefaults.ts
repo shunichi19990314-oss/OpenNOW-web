@@ -191,6 +191,19 @@ export function getAutomaticMaxBitrateMbps(resolution: string, fps: number): num
   return Math.min(150, Math.max(10, Math.ceil((base * frameFactor) / 5) * 5));
 }
 
+/** Shortcut defaults — the single source shared by the settings formatters
+ * (rebind UI) and App's runtime key handling. */
+export const DEFAULT_SHORTCUTS = {
+  shortcutToggleStats: "F3",
+  shortcutTogglePointerLock: "F8",
+  shortcutToggleFullscreen: "F10",
+  shortcutStopStream: "Ctrl+Shift+Q",
+  shortcutToggleAntiAfk: "Ctrl+Shift+K",
+  shortcutToggleMicrophone: "Ctrl+Shift+M",
+  shortcutScreenshot: "F11",
+  shortcutToggleRecording: "F12",
+} as const;
+
 export const WEB_DEFAULT_SETTINGS: Settings = {
   resolution: DEVICE_STREAM_DEFAULTS.resolution,
   aspectRatio: "16:9",
@@ -220,14 +233,14 @@ export const WEB_DEFAULT_SETTINGS: Settings = {
   nativeCursorOverlay: true,
   mouseSensitivity: 1,
   mouseAcceleration: 1,
-  shortcutToggleStats: "F3",
-  shortcutTogglePointerLock: "F8",
-  shortcutToggleFullscreen: "F10",
-  shortcutStopStream: "Ctrl+Shift+Q",
-  shortcutToggleAntiAfk: "Ctrl+Shift+K",
-  shortcutToggleMicrophone: "Ctrl+Shift+M",
-  shortcutScreenshot: "F11",
-  shortcutToggleRecording: "F12",
+  shortcutToggleStats: DEFAULT_SHORTCUTS.shortcutToggleStats,
+  shortcutTogglePointerLock: DEFAULT_SHORTCUTS.shortcutTogglePointerLock,
+  shortcutToggleFullscreen: DEFAULT_SHORTCUTS.shortcutToggleFullscreen,
+  shortcutStopStream: DEFAULT_SHORTCUTS.shortcutStopStream,
+  shortcutToggleAntiAfk: DEFAULT_SHORTCUTS.shortcutToggleAntiAfk,
+  shortcutToggleMicrophone: DEFAULT_SHORTCUTS.shortcutToggleMicrophone,
+  shortcutScreenshot: DEFAULT_SHORTCUTS.shortcutScreenshot,
+  shortcutToggleRecording: DEFAULT_SHORTCUTS.shortcutToggleRecording,
   microphoneMode: "disabled",
   microphoneDeviceId: "",
   hideStreamButtons: false,
