@@ -22,6 +22,7 @@ import {
 export type TranslateFn = (key: string, values?: Record<string, string | number>) => string;
 import { getAccentColorOptions } from "../../lib/uiCustomization";
 import { normalizeShortcut } from "../../shortcuts";
+import { DEFAULT_SHORTCUTS } from "../../webDefaults";
 
 export const POSTER_SIZE_MIN = 75;
 export const POSTER_SIZE_MAX = 135;
@@ -186,16 +187,7 @@ export const STATIC_FPS_PRESETS: FpsPreset[] = [
 export const isMac = navigator.platform.toLowerCase().includes("mac");
 export const isWindows = isNativeStreamerSupportedPlatform(`${navigator.platform} ${navigator.userAgent}`);
 export const shortcutExamples = "例: F3、Ctrl+Shift+Q、Ctrl+Shift+K";
-export const shortcutDefaults = {
-  shortcutToggleStats: "F3",
-  shortcutTogglePointerLock: "F8",
-  shortcutToggleFullscreen: "F10",
-  shortcutStopStream: "Ctrl+Shift+Q",
-  shortcutToggleAntiAfk: "Ctrl+Shift+K",
-  shortcutToggleMicrophone: "Ctrl+Shift+M",
-  shortcutScreenshot: "F11",
-  shortcutToggleRecording: "F12",
-} as const;
+export const shortcutDefaults = DEFAULT_SHORTCUTS;
 
 /** Canonical shortcut for toggling the stream sidebar (must match StreamView key handler). */
 export const SIDEBAR_TOGGLE_SHORTCUT_RAW = isMac ? "Meta+G" : "Ctrl+G";
