@@ -6300,54 +6300,55 @@ button.game-card-store-chip.owned.active:hover {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 11px 14px;
-  background: color-mix(in srgb, var(--ink) 3%, transparent);
+  padding: 8px 12px;
+  min-height: 42px;
+  background: var(--bg-a);
   border: 1px solid var(--panel-border-solid);
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   color: var(--ink);
   font-size: 0.92rem;
   font-weight: 500;
   font-family: inherit;
   cursor: pointer;
-  transition: border-color var(--t-fast), box-shadow var(--t-fast);
+  text-align: left;
+  transition: border-color var(--t-fast), box-shadow var(--t-fast), background var(--t-fast);
   outline: none;
-  min-height: 42px;
+}
+
+.region-selected:hover {
+  border-color: color-mix(in srgb, var(--ink) 30%, transparent);
+}
+
+.region-selected.open {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-surface);
 }
 
 .region-selected-leading {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   flex: 1;
   min-width: 0;
 }
 
 .region-selected-icon {
-  color: var(--accent);
+  color: var(--ink-muted);
   flex-shrink: 0;
-}
-
-.region-selected:hover {
-  border-color: #444;
-}
-
-.region-selected.open {
-  border-color: var(--accent);
-  border-radius: 6px 6px 0 0;
 }
 
 .region-selected-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  flex: 1;
   min-width: 0;
   color: var(--ink);
+  text-align: left;
 }
 
 .region-chevron {
   color: var(--ink-muted);
-  transition: transform var(--t-fast);
+  transition: transform var(--t-fast), color var(--t-fast);
   flex-shrink: 0;
 }
 
@@ -6356,87 +6357,97 @@ button.game-card-store-chip.owned.active:hover {
   color: var(--accent);
 }
 
-.region-selected-ping {
-  font-size: 0.8rem;
-  font-weight: 600;
-  font-family: monospace;
-  padding: 2px 6px;
-  border-radius: 4px;
-  margin-left: auto;
-  margin-right: 8px;
+.region-selected-best-info {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  font-size: 0.82rem;
   color: var(--ink-muted);
-}
-
-.region-selected-ping.good {
-  color: #22c55e;
-  background: rgba(34, 197, 94, 0.15);
-}
-
-.region-selected-ping.medium {
-  color: #eab308;
-  background: rgba(234, 179, 8, 0.15);
-}
-
-.region-selected-ping.poor {
-  color: #ef4444;
-  background: rgba(239, 68, 68, 0.15);
+  white-space: nowrap;
 }
 
 .region-selected-ping-unavailable {
   font-size: 0.8rem;
   color: var(--ink-muted);
-  margin-left: auto;
-  margin-right: 8px;
-  font-style: italic;
+  flex-shrink: 0;
 }
 
-.region-selected-best-info {
-  font-size: 0.85rem;
-  color: var(--ink-muted);
-  margin-left: auto;
-  margin-right: 8px;
-  display: flex;
+/* Ping readout: muted tabular text with a small status dot. No filled pill —
+   a tinted background behind every row read as an error state even for the
+   best region (see getRegionPingQuality for the bands). */
+.region-ping-value {
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-}
-
-.region-selected-ping-inline {
+  font-size: 0.8rem;
   font-weight: 600;
-  font-family: monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+  white-space: nowrap;
 }
 
-.region-selected-ping-inline.good {
-  color: #22c55e;
+.region-ping-value::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ink-muted);
+  flex-shrink: 0;
 }
 
-.region-selected-ping-inline.medium {
-  color: #eab308;
+.region-ping-value.good::before {
+  background: #22c55e;
 }
 
-.region-selected-ping-inline.poor {
-  color: #ef4444;
+.region-ping-value.medium::before {
+  background: #eab308;
+}
+
+.region-ping-value.poor::before {
+  background: #ef4444;
 }
 
 .region-dropdown {
   position: absolute;
-  top: 100%;
+  top: calc(100% + 6px);
   left: 0;
   right: 0;
-  background: var(--bg-a);
-  border: 1px solid var(--accent);
-  border-top: none;
-  border-radius: 0 0 6px 6px;
+  background: var(--panel);
+  border: 1px solid var(--panel-border-solid);
+  border-radius: var(--r-md);
   z-index: 20;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow-lg);
+  padding: 6px;
 }
 
-.region-dropdown-search {
+.region-dropdown-header {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--panel-border);
-  position: relative;
+  padding: 2px 2px 8px;
+}
+
+.region-dropdown-search {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  transition: box-shadow var(--t-fast), background var(--t-fast);
+}
+
+/* The focus ring belongs to the field container; the global :focus-visible
+   outline on the bare input drew a harsh rectangle floating inside it. */
+.region-dropdown-search:focus-within {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent),
+    0 0 0 3px var(--accent-surface);
 }
 
 .region-dropdown-search-icon {
@@ -6446,13 +6457,20 @@ button.game-card-store-chip.owned.active:hover {
 
 .region-dropdown-search-input {
   flex: 1;
-  padding: 5px 0;
+  min-width: 0;
+  padding: 0;
   background: transparent;
   border: none;
   color: var(--ink);
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   font-family: inherit;
   outline: none;
+  box-shadow: none;
+}
+
+.region-dropdown-search-input:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 
 .region-dropdown-search-input::placeholder {
@@ -6463,23 +6481,49 @@ button.game-card-store-chip.owned.active:hover {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 4px;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--r-sm);
   border: none;
-  background: var(--chip);
+  background: transparent;
   color: var(--ink-muted);
   cursor: pointer;
+  flex-shrink: 0;
   transition: color var(--t-fast), background var(--t-fast);
 }
 
 .region-dropdown-clear:hover {
-  background: var(--panel-border-solid);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
   color: var(--ink);
 }
 
+.region-ping-refresh {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--r-sm);
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition: background var(--t-fast), color var(--t-fast), opacity var(--t-fast);
+  flex-shrink: 0;
+}
+
+.region-ping-refresh:hover:not(:disabled) {
+  background: var(--accent-surface);
+  color: var(--accent);
+}
+
+.region-ping-refresh:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .region-dropdown-list {
-  max-height: 200px;
+  max-height: 240px;
   overflow-y: auto;
 }
 
@@ -6487,8 +6531,10 @@ button.game-card-store-chip.owned.active:hover {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
+  gap: 9px;
+  min-height: 38px;
+  padding: 7px 9px;
+  border-radius: var(--r-sm);
   background: transparent;
   border: none;
   color: var(--ink);
@@ -6497,20 +6543,90 @@ button.game-card-store-chip.owned.active:hover {
   font-family: inherit;
   cursor: pointer;
   text-align: left;
-  transition: background var(--t-fast);
+  transition: background var(--t-fast), color var(--t-fast);
 }
 
 .region-dropdown-item:hover {
-  background: var(--accent-surface);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
 }
 
 .region-dropdown-item.active {
-  background: var(--accent-surface-strong);
+  background: var(--accent-surface);
+}
+
+.region-item-icon {
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
+
+.region-dropdown-item.active .region-item-icon {
   color: var(--accent);
 }
 
-.region-dropdown-item .region-name-with-badge {
+.region-name-with-badge {
   flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow: hidden;
+}
+
+.region-item-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.region-dropdown-item.active .region-item-name {
+  font-weight: 600;
+}
+
+/* Best-region badge: a quiet accent tint in the app's own palette instead of
+   a hardcoded purple gradient that clashed with every accent theme. */
+.region-best-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  background: var(--accent-surface-strong);
+  color: var(--accent);
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  border-radius: var(--r-full);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.region-ping {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 70px;
+  flex-shrink: 0;
+}
+
+.region-ping-unavailable {
+  color: var(--ink-muted);
+  font-size: 0.8rem;
+}
+
+/* Fixed-width slot so the check mark never shifts the ping column between
+   selected and unselected rows. */
+.region-check-slot {
+  width: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  opacity: 0;
+  transition: opacity var(--t-fast);
+}
+
+.region-check-slot.is-selected {
+  opacity: 1;
 }
 
 .region-check {
@@ -6518,150 +6634,28 @@ button.game-card-store-chip.owned.active:hover {
   flex-shrink: 0;
 }
 
-.region-dropdown-empty {
-  padding: 14px;
-  text-align: center;
-  font-size: 0.9rem;
-  color: var(--ink-muted);
-}
-
-/* Region ping test styles */
-.region-dropdown-header {
-  display: flex;
+.region-auto-best-details {
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--panel-border);
-}
-
-.region-dropdown-header .region-dropdown-search {
-  flex: 1;
-  padding: 0;
-  border-bottom: none;
-}
-
-.region-ping-refresh {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--r-sm);
-  border: 1px solid var(--panel-border);
-  background: var(--chip);
-  color: var(--ink-muted);
-  cursor: pointer;
-  transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast), opacity var(--t-fast);
+  gap: 7px;
   flex-shrink: 0;
-}
-
-.region-ping-refresh:hover:not(:disabled) {
-  background: var(--accent-surface);
-  color: var(--accent);
-  border-color: var(--accent);
-}
-
-.region-ping-refresh:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.region-ping {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  min-width: 50px;
-  font-size: 0.85rem;
-  font-weight: 600;
-  font-family: monospace;
-  margin-right: 8px;
-}
-
-.region-ping-value {
-  padding: 2px 6px;
-  border-radius: 4px;
   font-size: 0.8rem;
-}
-
-.region-ping-value.good {
-  color: #22c55e;
-  background: rgba(34, 197, 94, 0.15);
-}
-
-.region-ping-value.medium {
-  color: #eab308;
-  background: rgba(234, 179, 8, 0.15);
-}
-
-.region-ping-value.poor {
-  color: #ef4444;
-  background: rgba(239, 68, 68, 0.15);
-}
-
-.region-ping-loading {
   color: var(--ink-muted);
-  font-style: italic;
+  white-space: nowrap;
 }
 
-.region-ping-unavailable {
-  color: var(--ink-muted);
-}
-
-.region-ping-error {
-  color: #ef4444;
-  font-size: 0.75rem;
-  font-weight: 500;
-}
-
-.region-name-with-badge {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  overflow: hidden;
-}
-
-.region-name-with-badge span:first-child {
+.region-auto-best-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  max-width: 180px;
 }
 
-.region-best-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px 5px;
-  background: linear-gradient(135deg, var(--accent), #8b5cf6);
-  color: white;
-  font-size: 0.6rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  border-radius: 3px;
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-
-.region-auto-best-info {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  gap: 2px;
-}
-
-.region-auto-best-info span:first-child {
-  font-weight: 600;
-}
-
-.region-auto-best-details {
-  font-size: 0.75rem;
+.region-dropdown-empty {
+  padding: 14px;
+  text-align: center;
+  font-size: 0.88rem;
   color: var(--ink-muted);
-  font-weight: 400;
-}
-
-.region-dropdown-item.active .region-auto-best-details {
-  color: var(--accent);
-  opacity: 0.8;
 }
 
 /* Footer */
