@@ -8,8 +8,8 @@ import { OpenNowLogoMark } from "./OpenNowLogoMark";
 import { MotionSpinner } from "./MotionSpinner";
 
 interface NavbarProps {
-  currentPage: "home" | "library" | "captures" | "friends" | "wifi" | "settings";
-  onNavigate: (page: "home" | "library" | "captures" | "friends" | "wifi" | "settings") => void;
+  currentPage: "home" | "library" | "captures" | "wifi" | "settings";
+  onNavigate: (page: "home" | "library" | "captures" | "wifi" | "settings") => void;
   user: AuthUser | null;
   subscription: SubscriptionInfo | null;
   activeSession: ActiveSessionInfo | null;

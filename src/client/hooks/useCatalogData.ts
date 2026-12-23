@@ -55,7 +55,7 @@ export interface UseCatalogDataInput {
   authSession: AuthSession | null;
   activeSessionProxyUrl: string | undefined;
   effectiveStreamingBaseUrl: string;
-  currentPage: "home" | "library" | "captures" | "friends" | "wifi" | "settings";
+  currentPage: "home" | "library" | "captures" | "wifi" | "settings";
   effectiveControllerMode: boolean;
   isInitializing: boolean;
   t: TranslateFunction;
