@@ -1,3 +1,5 @@
+import { createHmac, randomBytes } from "node:crypto";
+
 import type { Express, NextFunction, Request, Response } from "express";
 
 import type { CatalogBrowseRequest, SessionAdReportRequest, SessionClaimRequest, SessionCreateRequest, SessionPollRequest, SessionStopRequest } from "@shared/gfn";
@@ -72,6 +74,69 @@ function claimSpeedTestSlot(sessionKey: string, nowMs: number = Date.now()): num
 }
 
 /**
+ * Short-lived tokens for the external saturation-stream Worker.
+ *
+ * When `SPEEDTEST_WORKER_URL` and `SPEEDTEST_WORKER_SECRET` are set, the
+ * Wi-Fi diagnostics page downloads its saturation bytes from that Worker
+ * instead of this server, so a run costs this instance a few hundred bytes
+ * instead of ~340 MB of metered egress. The token is
+ * `base64url(payload).base64url(hmac-sha256(payload))` with payload
+ * `{"exp":<unix seconds>,"nonce":"..."}`; the Worker in
+ * `workers/speedtest-stream/` verifies it. Sixty seconds covers the 9 s
+ * saturation window plus stream reopens, with margin for clock skew.
+ *
+ * Issuance is unauthenticated (the diagnostics page is), so it is rate
+ * limited per client address: a token is only useful for pulling paced
+ * dummy bytes from the Worker, but unlimited minting would still let a
+ * script keep the Worker busy at the operator's request quota.
+ */
+const STREAM_TOKEN_TTL_SEC = 60;
+const STREAM_TOKEN_WINDOW_MS = 10_000;
+const STREAM_TOKEN_MAX_PER_WINDOW = 5;
+const STREAM_TOKEN_TRACKED_CLIENTS_LIMIT = 512;
+const streamTokenCallsByClient = new Map<string, number[]>();
+
+function issueStreamToken(secret: string, nowMs: number = Date.now()): { token: string; expiresAt: number } {
+  const expiresAt = Math.floor(nowMs / 1000) + STREAM_TOKEN_TTL_SEC;
+  const payload = Buffer.from(
+    JSON.stringify({ exp: expiresAt, nonce: randomBytes(9).toString("base64url") }),
+  );
+  const signature = createHmac("sha256", secret).update(payload).digest();
+  return {
+    token: `${payload.toString("base64url")}.${signature.toString("base64url")}`,
+    expiresAt,
+  };
+}
+
+/** Returns seconds to wait, or null when the call may proceed. */
+function claimStreamTokenSlot(clientKey: string, nowMs: number = Date.now()): number | null {
+  const cutoff = nowMs - STREAM_TOKEN_WINDOW_MS;
+  const calls = (streamTokenCallsByClient.get(clientKey) ?? []).filter((at) => at > cutoff);
+  if (calls.length >= STREAM_TOKEN_MAX_PER_WINDOW) {
+    streamTokenCallsByClient.set(clientKey, calls);
+    return Math.max(1, Math.ceil((calls[0] + STREAM_TOKEN_WINDOW_MS - nowMs) / 1000));
+  }
+  calls.push(nowMs);
+  streamTokenCallsByClient.delete(clientKey);
+  streamTokenCallsByClient.set(clientKey, calls);
+  while (streamTokenCallsByClient.size > STREAM_TOKEN_TRACKED_CLIENTS_LIMIT) {
+    const oldest = streamTokenCallsByClient.keys().next();
+    if (oldest.done) break;
+    streamTokenCallsByClient.delete(oldest.value);
+  }
+  return null;
+}
+
+function resolveStreamTokenClientKey(request: Request): string {
+  const forwarded = request.header("x-forwarded-for");
+  if (forwarded) {
+    const first = forwarded.split(",")[0]?.trim();
+    if (first) return first;
+  }
+  return request.socket.remoteAddress ?? "unknown";
+}
+
+/**
  * Guard rails for the unauthenticated diagnostics stream.
  *
  * `/api/speedtest/stream` has no auth requirement — that is what makes the
@@ -101,14 +166,17 @@ const STREAM_BUDGET_PER_CLIENT_BYTES_PER_SEC = 8 * 1024 * 1024;
 /**
  * One full diagnostics run costs 3 streams × 12.5 MB/s × 9 s ≈ 340 MB.
  *
- * The burst has to cover *several* runs, not one: a visitor who re-runs the
- * test immediately must still saturate the link, because a run throttled by the
- * budget measures a partially loaded link and understates the bufferbloat it
- * exists to find. 1.2 GB is about three back-to-back runs; past that the
- * refill rate (64 Mbps) is what bounds a single client's egress.
+ * This same-origin stream is the fallback path: when a speedtest Worker is
+ * configured (see `/api/speedtest/stream-token`) the saturation bytes come
+ * from there and this budget is barely touched. The caps are sized for
+ * metered free hosting (a 5 GB/month egress quota): a 700 MiB burst covers
+ * two back-to-back fallback runs, and 1 GiB/day for the whole instance
+ * leaves room for the app itself. The previous 20 GiB/day could exhaust a
+ * month's quota in hours. The budget is in-memory, so a restart refills it;
+ * it bounds continuous abuse, not a determined caller across restarts.
  */
-const STREAM_BUDGET_PER_CLIENT_BURST_BYTES = 1200 * 1024 * 1024;
-const STREAM_BUDGET_INSTANCE_BYTES_PER_DAY = 20 * 1024 * 1024 * 1024;
+const STREAM_BUDGET_PER_CLIENT_BURST_BYTES = 700 * 1024 * 1024;
+const STREAM_BUDGET_INSTANCE_BYTES_PER_DAY = 1024 * 1024 * 1024;
 const STREAM_BUDGET_CLIENTS_LIMIT = 512;
 /** Bytes charged per accounting step; small enough that an abort is cheap. */
 const STREAM_BUDGET_ACCOUNTING_STEP_BYTES = 1024 * 1024;
@@ -230,6 +298,12 @@ function sleepMs(ms: number): Promise<void> {
 
 export const speedTestInternals = {
   claimSpeedTestSlot,
+  claimStreamTokenSlot,
+  issueStreamToken,
+  STREAM_TOKEN_TTL_SEC,
+  resetStreamTokenCalls(): void {
+    streamTokenCallsByClient.clear();
+  },
   claimStreamBytes,
   acquireStreamSlot,
   releaseStreamSlot,
@@ -316,6 +390,31 @@ export function registerApi(app: Express): void {
     }
     response.end();
   }));
+
+  /**
+   * Token for the external saturation-stream Worker, when one is configured.
+   *
+   * The diagnostics page asks here first; a 404 means "no Worker configured"
+   * and the page falls back to the same-origin stream below. The Worker URL
+   * is only ever handed out by this endpoint, never baked into the bundle.
+   */
+  app.get("/api/speedtest/stream-token", (request, response) => {
+    response.setHeader("Cache-Control", "no-store");
+    const url = process.env.SPEEDTEST_WORKER_URL;
+    const secret = process.env.SPEEDTEST_WORKER_SECRET;
+    if (!url || !secret) {
+      response.status(404).json({ error: "speedtest worker not configured" });
+      return;
+    }
+    const retryAfterSec = claimStreamTokenSlot(resolveStreamTokenClientKey(request));
+    if (retryAfterSec !== null) {
+      response.setHeader("Retry-After", String(retryAfterSec));
+      response.status(429).json({ error: "トークンの発行回数が多すぎます。少し待ってからもう一度お試しください。" });
+      return;
+    }
+    const { token, expiresAt } = issueStreamToken(secret);
+    response.json({ url, token, expiresAt });
+  });
 
   /**
    * Paced, bounded stream used by the Wi-Fi diagnostics page to keep the link

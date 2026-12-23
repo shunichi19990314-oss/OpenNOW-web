@@ -51332,7 +51332,7 @@ var require_websocket2 = __commonJS({
     var http = __require("http");
     var net = __require("net");
     var tls = __require("tls");
-    var { randomBytes: randomBytes4, createHash: createHash7 } = __require("crypto");
+    var { randomBytes: randomBytes5, createHash: createHash7 } = __require("crypto");
     var { Duplex, Readable } = __require("stream");
     var { URL: URL2 } = __require("url");
     var PerMessageDeflate2 = require_permessage_deflate2();
@@ -51870,7 +51870,7 @@ var require_websocket2 = __commonJS({
         }
       }
       const defaultPort = isSecure ? 443 : 80;
-      const key = randomBytes4(16).toString("base64");
+      const key = randomBytes5(16).toString("base64");
       const request = isSecure ? https.request : http.request;
       const protocolSet = /* @__PURE__ */ new Set();
       let perMessageDeflate;
@@ -52767,6 +52767,9 @@ var require_websocket_server = __commonJS({
 var import_express = __toESM(require_express2(), 1);
 import { createServer } from "node:http";
 import { resolve as resolve3 } from "node:path";
+
+// src/server/api.ts
+import { createHmac, randomBytes as randomBytes3 } from "node:crypto";
 
 // src/server/services/cacheManager.ts
 import { mkdir, readFile, writeFile, unlink, readdir, rm } from "node:fs/promises";
@@ -59245,11 +59248,52 @@ function claimSpeedTestSlot(sessionKey, nowMs = Date.now()) {
   }
   return null;
 }
+var STREAM_TOKEN_TTL_SEC = 60;
+var STREAM_TOKEN_WINDOW_MS = 1e4;
+var STREAM_TOKEN_MAX_PER_WINDOW = 5;
+var STREAM_TOKEN_TRACKED_CLIENTS_LIMIT = 512;
+var streamTokenCallsByClient = /* @__PURE__ */ new Map();
+function issueStreamToken(secret, nowMs = Date.now()) {
+  const expiresAt = Math.floor(nowMs / 1e3) + STREAM_TOKEN_TTL_SEC;
+  const payload = Buffer.from(
+    JSON.stringify({ exp: expiresAt, nonce: randomBytes3(9).toString("base64url") })
+  );
+  const signature = createHmac("sha256", secret).update(payload).digest();
+  return {
+    token: `${payload.toString("base64url")}.${signature.toString("base64url")}`,
+    expiresAt
+  };
+}
+function claimStreamTokenSlot(clientKey, nowMs = Date.now()) {
+  const cutoff = nowMs - STREAM_TOKEN_WINDOW_MS;
+  const calls = (streamTokenCallsByClient.get(clientKey) ?? []).filter((at) => at > cutoff);
+  if (calls.length >= STREAM_TOKEN_MAX_PER_WINDOW) {
+    streamTokenCallsByClient.set(clientKey, calls);
+    return Math.max(1, Math.ceil((calls[0] + STREAM_TOKEN_WINDOW_MS - nowMs) / 1e3));
+  }
+  calls.push(nowMs);
+  streamTokenCallsByClient.delete(clientKey);
+  streamTokenCallsByClient.set(clientKey, calls);
+  while (streamTokenCallsByClient.size > STREAM_TOKEN_TRACKED_CLIENTS_LIMIT) {
+    const oldest = streamTokenCallsByClient.keys().next();
+    if (oldest.done) break;
+    streamTokenCallsByClient.delete(oldest.value);
+  }
+  return null;
+}
+function resolveStreamTokenClientKey(request) {
+  const forwarded = request.header("x-forwarded-for");
+  if (forwarded) {
+    const first = forwarded.split(",")[0]?.trim();
+    if (first) return first;
+  }
+  return request.socket.remoteAddress ?? "unknown";
+}
 var STREAM_PACED_BYTES_PER_SEC = SPEED_TEST_STREAM.pacedBytesPerSecond;
 var STREAM_MAX_CONCURRENT = SPEED_TEST_STREAM.maxConcurrent;
 var STREAM_BUDGET_PER_CLIENT_BYTES_PER_SEC = 8 * 1024 * 1024;
-var STREAM_BUDGET_PER_CLIENT_BURST_BYTES = 1200 * 1024 * 1024;
-var STREAM_BUDGET_INSTANCE_BYTES_PER_DAY = 20 * 1024 * 1024 * 1024;
+var STREAM_BUDGET_PER_CLIENT_BURST_BYTES = 700 * 1024 * 1024;
+var STREAM_BUDGET_INSTANCE_BYTES_PER_DAY = 1024 * 1024 * 1024;
 var STREAM_BUDGET_CLIENTS_LIMIT = 512;
 var STREAM_BUDGET_ACCOUNTING_STEP_BYTES = 1024 * 1024;
 var streamBucketsByClient = /* @__PURE__ */ new Map();
@@ -59378,6 +59422,23 @@ function registerApi(app2) {
     }
     response.end();
   }));
+  app2.get("/api/speedtest/stream-token", (request, response) => {
+    response.setHeader("Cache-Control", "no-store");
+    const url = process.env.SPEEDTEST_WORKER_URL;
+    const secret = process.env.SPEEDTEST_WORKER_SECRET;
+    if (!url || !secret) {
+      response.status(404).json({ error: "speedtest worker not configured" });
+      return;
+    }
+    const retryAfterSec = claimStreamTokenSlot(resolveStreamTokenClientKey(request));
+    if (retryAfterSec !== null) {
+      response.setHeader("Retry-After", String(retryAfterSec));
+      response.status(429).json({ error: "\u30C8\u30FC\u30AF\u30F3\u306E\u767A\u884C\u56DE\u6570\u304C\u591A\u3059\u304E\u307E\u3059\u3002\u5C11\u3057\u5F85\u3063\u3066\u304B\u3089\u3082\u3046\u4E00\u5EA6\u304A\u8A66\u3057\u304F\u3060\u3055\u3044\u3002" });
+      return;
+    }
+    const { token, expiresAt } = issueStreamToken(secret);
+    response.json({ url, token, expiresAt });
+  });
   app2.get("/api/speedtest/stream", asyncRoute(async (request, response) => {
     const clientKey = getExistingSession(request)?.accountingKey() ?? "anonymous";
     const slotRetry = acquireStreamSlot(clientKey);
@@ -59715,7 +59776,7 @@ var import_websocket_server = __toESM(require_websocket_server(), 1);
 var wrapper_default = import_websocket.default;
 
 // src/server/gfn/signaling.ts
-import { randomBytes as randomBytes3 } from "node:crypto";
+import { randomBytes as randomBytes4 } from "node:crypto";
 var GfnSignalingClient = class {
   constructor(signalingServer, sessionId, signalingUrl) {
     this.signalingServer = signalingServer;
@@ -59818,7 +59879,7 @@ var GfnSignalingClient = class {
           // vita reference (src/gfn/signaling.rs) uses a plain Chrome/131 UA for the
           // nvst WebSocket - NOT the native GFN-PC client UA.
           "User-Agent": GFN_NVST_USER_AGENT,
-          "Sec-WebSocket-Key": randomBytes3(16).toString("base64")
+          "Sec-WebSocket-Key": randomBytes4(16).toString("base64")
         }
       });
       this.ws = ws;
@@ -60087,7 +60148,7 @@ function attachSignalingBridge(server2) {
 }
 
 // src/server/privateAccess.ts
-import { createHash as createHash6, createHmac, timingSafeEqual } from "node:crypto";
+import { createHash as createHash6, createHmac as createHmac2, timingSafeEqual } from "node:crypto";
 var PASSWORD = process.env.OPENNOW_ACCESS_PASSWORD ?? "";
 var COOKIE_NAME = "opennow_access";
 var COOKIE_PATH2 = "/";
@@ -60100,7 +60161,7 @@ function readTtlSeconds() {
   if (!Number.isFinite(raw) || raw <= 0) return DEFAULT_SESSION_TTL_SECONDS;
   return Math.min(Math.floor(raw), 365 * 24 * 60 * 60);
 }
-var signingKey = createHmac("sha256", process.env.SESSION_SECRET?.trim() || "opennow-access").update(`opennow-access-v1:${PASSWORD}`).digest();
+var signingKey = createHmac2("sha256", process.env.SESSION_SECRET?.trim() || "opennow-access").update(`opennow-access-v1:${PASSWORD}`).digest();
 function safeEqual(left, right) {
   const leftBytes = Buffer.from(left, "utf8");
   const rightBytes = Buffer.from(right, "utf8");
@@ -60108,7 +60169,7 @@ function safeEqual(left, right) {
   return timingSafeEqual(leftBytes, rightBytes);
 }
 function hmac(value) {
-  return createHmac("sha256", signingKey).update(value).digest("base64url");
+  return createHmac2("sha256", signingKey).update(value).digest("base64url");
 }
 function isPrivateAccessEnabled() {
   return PASSWORD.length > 0;

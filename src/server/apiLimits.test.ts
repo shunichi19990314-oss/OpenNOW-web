@@ -77,23 +77,25 @@ describe("diagnostics saturation stream", () => {
     resetStreamBudgets();
     expect(claimStreamBytes("refill", STREAM_BUDGET_PER_CLIENT_BURST_BYTES, 1_000)).toBeNull();
     expect(claimStreamBytes("refill", 1024 * 1024, 1_000)).not.toBeNull();
-    // Ten minutes later the bucket has refilled past the burst cap.
-    expect(claimStreamBytes("refill", STREAM_BUDGET_PER_CLIENT_BURST_BYTES, 601_000)).toBeNull();
+    // Ten minutes later the per-client bucket has refilled (8 MiB/s past the
+    // 700 MiB burst cap). The claim stays under what the 1 GiB/day instance
+    // allowance has left after the first burst.
+    expect(claimStreamBytes("refill", 300 * 1024 * 1024, 601_000)).toBeNull();
   });
 
-  it("lets several back-to-back runs saturate the link", () => {
+  it("lets back-to-back fallback runs saturate the link", () => {
     // Regression: a run throttled by the budget measures a half-loaded link and
-    // understates the bufferbloat it exists to find. Three consecutive runs of
-    // ~340 MB must not be throttled at all, even at the pace of one second per
-    // 12.5 MB (the server's own write rate).
+    // understates the bufferbloat it exists to find. Two consecutive fallback
+    // runs of ~340 MB fit the 700 MiB burst; the normal path is the external
+    // Worker, which does not touch this budget at all.
     const { claimStreamBytes, resetStreamBudgets } = speedTestInternals;
     resetStreamBudgets();
     let retry: number | null = null;
     const stepBytes = 1024 * 1024;
-    for (let run = 0; run < 3 && retry === null; run += 1) {
+    for (let run = 0; run < 2 && retry === null; run += 1) {
       // 340 MB per run, 1 MB per step, 80 ms per MB (12.5 MB/s).
       for (let step = 0; step < 340 && retry === null; step += 1) {
-        retry = claimStreamBytes("three-runs", stepBytes, 1_000 + (run * 340 + step) * 80);
+        retry = claimStreamBytes("two-runs", stepBytes, 1_000 + (run * 340 + step) * 80);
       }
     }
     expect(retry).toBeNull();

@@ -19,6 +19,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "rea
 import { useTranslation } from "../i18n";
 import { readNavigatorConnection } from "../lib/connectionBitrate";
 import { runWebRtcTest } from "../lib/connectionTest";
+import { resolveSaturationStreamTarget } from "../lib/saturationStream";
 import { DIAGNOSTICS_STREAM_COUNT, diagnosticsThroughputCeilingMbps } from "@shared/speedTestStream";
 import {
   diagnoseWifi,
@@ -243,10 +244,12 @@ interface SaturationResult {
 /**
  * Opens one long download and reports how many bytes each read delivered.
  *
- * The response is `/api/speedtest/stream`, which is *not* the metered speedtest
- * endpoint: that one is auth-gated and rate-limited, while this probe needs a
- * few concurrent, abortable downloads whenever the visitor asks. The server caps
- * every response and stops on abort.
+ * The bytes come from the external saturation Worker when one is configured
+ * (see `resolveSaturationStreamTarget`), otherwise from the same-origin
+ * `/api/speedtest/stream` fallback. Either way it is *not* the metered
+ * speedtest endpoint: that one is auth-gated and rate-limited, while this
+ * probe needs a few concurrent, abortable downloads whenever the visitor
+ * asks. Both sources cap every response and stop on abort.
  *
  * Returns whether the response ended on its own rather than by abort, so the
  * caller can reopen it and keep the link busy.
@@ -254,9 +257,10 @@ interface SaturationResult {
 async function openSaturatedDownload(
   controller: AbortController,
   onBytes: (bytes: number) => void,
+  url: string,
 ): Promise<"ended" | "aborted"> {
   try {
-    const response = await fetch(`/api/speedtest/stream?cb=${Date.now()}`, {
+    const response = await fetch(url, {
       cache: "no-store",
       signal: controller.signal,
     });
@@ -298,6 +302,10 @@ async function measureUnderSaturation(
   let openStreams = 0;
   let bytesDuringProbes = 0;
 
+  // Resolved before the window starts so the token round-trip is not counted
+  // as saturation time. Falls back to the same-origin stream on any failure.
+  const target = await resolveSaturationStreamTarget(signal);
+
   const startedAt = performance.now();
   const deadline = startedAt + SATURATION_WINDOW_MS;
   let streamedMs = 0;
@@ -316,7 +324,7 @@ async function measureUnderSaturation(
       const outcome = await openSaturatedDownload(controller, (received) => {
         bytes += received;
         if (probingStarted) bytesDuringProbes += received;
-      });
+      }, target.urlForOpen());
       openStreams -= 1;
       if (openStreams === 0 && streamedSince !== null) {
         streamedMs += performance.now() - streamedSince;
