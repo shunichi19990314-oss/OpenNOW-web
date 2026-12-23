@@ -91,7 +91,7 @@ describe("Wi-Fi diagnostics wiring", () => {
 
   it("can be opened from the command palette with network wordings", () => {
     const palette = readFileSync(new URL("../lib/commandPalette.ts", import.meta.url), "utf8");
-    expect(palette).toContain('"friends" | "wifi" | "settings"');
+    expect(palette).toContain('"captures" | "wifi" | "settings"');
     // Someone typing the symptom must find the page.
     expect(palette).toContain("bufferbloat");
     expect(palette).toContain("回線");

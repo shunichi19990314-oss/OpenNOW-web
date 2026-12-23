@@ -168,9 +168,7 @@
     "settings": "Settings",
     "railLabel": "Main navigation",
     "commandPalette": "Command palette",
-    "themePack": "Theme pack",
     "captures": "Captures",
-    "friends": "Friends",
     "wifi": "Wi-Fi diagnostics"
   },
   "home": {
@@ -1463,7 +1461,6 @@
       "library": "Go to Library",
       "settings": "Open Settings",
       "captures": "Go to captures",
-      "friends": "Open Friends",
       "wifi": "Open Wi-Fi diagnostics"
     },
     "stream": {
@@ -1694,21 +1691,6 @@
     "fullscreen": "Toggle fullscreen",
     "antiAfk": "Toggle Anti-AFK",
     "button": "Show shortcuts"
-  },
-  "friends": {
-    "title": "Friends are on the way",
-    "comingSoon": "COMING SOON",
-    "body": "NVIDIA does not expose the GeForce NOW friends, presence, or invitation service to third-party clients. When it does, presence and invites will live here.",
-    "coopEyebrow": "AVAILABLE NOW",
-    "coopTitle": "Play together on this screen",
-    "coopBody": "Up to four controllers on this device go straight to your game as separate players.",
-    "slotWaiting": "Waiting",
-    "slotConnected": "Connected",
-    "slotEmpty": "Not connected",
-    "connectController": "Connect another controller",
-    "setUpPlayerTwo": "Set up player two",
-    "controllerSettings": "Controller settings",
-    "controllerFallback": "Gamepad"
   },
   "gameDetails": {
     "buyOnStore": "Buy on store",
