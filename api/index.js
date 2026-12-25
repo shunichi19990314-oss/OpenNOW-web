@@ -53062,7 +53062,7 @@ function normalizeGameStore(store) {
   return GAME_STORE_ALIASES[key] ?? key;
 }
 function isOwnedLibraryStatus(status) {
-  return typeof status === "string" && OWNED_LIBRARY_STATUSES.includes(status);
+  return typeof status === "string" && OWNED_LIBRARY_STATUSES.includes(status.trim().toUpperCase());
 }
 
 // src/shared/gfn/endpoints.ts

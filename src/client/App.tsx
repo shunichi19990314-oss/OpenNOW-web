@@ -96,7 +96,7 @@ import {
   parseNumericId,
   sortLibraryGames,
 } from "./lib/gameCatalog";
-import { chooseAccountLinked, getEpicOwnershipLaunchError, resolveInstallToPlayStorageRegionUrl } from "./lib/launchOwnership";
+import { chooseAccountLinked, resolveEpicLaunch, resolveInstallToPlayStorageRegionUrl } from "./lib/launchOwnership";
 import { hasAnyEligiblePrintedWasteZone, isAllianceStreamingBaseUrl } from "./lib/printedWaste";
 import {
   mergePolledSessionState,
@@ -2798,18 +2798,35 @@ export function App(): JSX.Element {
       return;
     }
 
-    const selectedVariantId = options?.variantId ?? variantByGameId[game.id] ?? defaultVariantId(game);
-    const selectedVariant = getSelectedVariant(game, selectedVariantId);
-    const epicOwnershipError = getEpicOwnershipLaunchError(selectedVariant);
-    if (epicOwnershipError) {
+    let selectedVariantId = options?.variantId ?? variantByGameId[game.id] ?? defaultVariantId(game);
+    let selectedVariant = getSelectedVariant(game, selectedVariantId);
+    const epicLaunch = resolveEpicLaunch(game, selectedVariant);
+    if (epicLaunch?.kind === "error") {
       setStreamingGame(game);
       setStreamingStore(selectedVariant?.store ?? null);
       setLaunchError({
         stage: "queue",
-        title: epicOwnershipError.title,
-        description: epicOwnershipError.description,
+        title: epicLaunch.error.title,
+        description: epicLaunch.error.description,
       });
       return;
+    }
+    if (epicLaunch?.kind === "switch-variant") {
+      // The Epic variant is not in the library but another store's is:
+      // launch that one instead of refusing a game the account owns.
+      selectedVariantId = epicLaunch.variant.id;
+      selectedVariant = epicLaunch.variant;
+      setVariantByGameId((previous) => ({ ...previous, [game.id]: epicLaunch.variant.id }));
+    } else if (epicLaunch?.kind === "mark-owned") {
+      // Free-to-play: put it in the library, then launch. Claim the launch
+      // slot first so a second Play click cannot race past this await.
+      launchInFlightRef.current = true;
+      try {
+        await handleMarkGameOwned(game, epicLaunch.variant.id);
+      } catch {
+        // handleMarkGameOwned reports its own failure; the launch attempt
+        // below surfaces the upstream verdict either way.
+      }
     }
 
     launchInFlightRef.current = true;
@@ -3211,6 +3228,7 @@ export function App(): JSX.Element {
     buildSignalingConnectRequest,
     claimAndConnectSession,
     effectiveStreamingBaseUrl,
+    handleMarkGameOwned,
     refreshNavbarActiveSession,
     releaseSessionSeat,
     resetSignalingRecoveryState,
@@ -3221,6 +3239,7 @@ export function App(): JSX.Element {
     selectedProvider,
     settings.enablePersistingInGameSettings,
     settings.queueNotifications,
+    setVariantByGameId,
     streamStatus,
     t,
     variantByGameId,

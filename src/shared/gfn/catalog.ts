@@ -135,11 +135,16 @@ export function normalizeGameStore(store: string): string {
 }
 
 export function isOwnedLibraryStatus(status?: string): boolean {
-  return typeof status === "string" && OWNED_LIBRARY_STATUSES.includes(status as (typeof OWNED_LIBRARY_STATUSES)[number]);
+  return typeof status === "string" && OWNED_LIBRARY_STATUSES.includes(status.trim().toUpperCase() as (typeof OWNED_LIBRARY_STATUSES)[number]);
 }
 
-export function isOwnedVariant(variant: Pick<GameVariant, "libraryStatus">): boolean {
-  return isOwnedLibraryStatus(variant.libraryStatus);
+export function isOwnedVariant(variant: Pick<GameVariant, "libraryStatus" | "inLibrary" | "librarySelected">): boolean {
+  // The catalogue carries three ownership signals and they do not always
+  // agree: a variant can be flagged in-library (or library-selected) while
+  // its status string is missing or unrecognised. `gameAccess.ts` already
+  // honours all three; the launch guard must too, or a title the cards call
+  // playable is refused at Play (鳴潮 on Epic, 2026-12-25).
+  return variant.inLibrary === true || variant.librarySelected === true || isOwnedLibraryStatus(variant.libraryStatus);
 }
 
 export interface GameInfo {

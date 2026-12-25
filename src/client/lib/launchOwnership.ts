@@ -1,5 +1,6 @@
 import type { GameInfo, GameVariant, StreamRegion, SubscriptionInfo } from "@shared/gfn";
 import { isEpicStore, isGameInLibrary, isOwnedVariant } from "@shared/gfn";
+import { gameIsFreeToPlay } from "./gameAccess";
 
 export interface LaunchOwnershipError {
   title: string;
@@ -69,4 +70,41 @@ export function getEpicOwnershipLaunchError(selectedVariant?: GameVariant): Laun
   }
 
   return EPIC_OWNERSHIP_ERROR;
+}
+
+export type EpicLaunchResolution =
+  | { kind: "switch-variant"; variant: GameVariant }
+  | { kind: "mark-owned"; variant: GameVariant }
+  | { kind: "error"; error: LaunchOwnershipError };
+
+/**
+ * Decide what Play does when the selected variant is an Epic one the account
+ * does not have in its GeForce NOW library.
+ *
+ * Epic linking is sign-in, not library sync, so a title the account plays
+ * happily through another store (or a free-to-play title nobody has added
+ * yet) shows up here as "not owned" even though it is launchable. Refusing
+ * outright dead-ends those titles — 鳴潮 hit exactly this on 2026-12-25
+ * while the official client launched it fine. So: prefer an owned variant
+ * of the same game, add free-to-play titles to the library first, and only
+ * refuse a paid Epic title the account genuinely does not own.
+ */
+export function resolveEpicLaunch(
+  game: Pick<GameInfo, "playType" | "featureLabels" | "catalogSkuStrings" | "genres" | "variants">,
+  selectedVariant?: GameVariant,
+): EpicLaunchResolution | null {
+  if (!selectedVariant || !isEpicStore(selectedVariant.store) || isOwnedVariant(selectedVariant)) {
+    return null;
+  }
+
+  const ownedVariant = game.variants.find((variant) => variant.id !== selectedVariant.id && isOwnedVariant(variant));
+  if (ownedVariant) {
+    return { kind: "switch-variant", variant: ownedVariant };
+  }
+
+  if (gameIsFreeToPlay(game)) {
+    return { kind: "mark-owned", variant: selectedVariant };
+  }
+
+  return { kind: "error", error: EPIC_OWNERSHIP_ERROR };
 }
