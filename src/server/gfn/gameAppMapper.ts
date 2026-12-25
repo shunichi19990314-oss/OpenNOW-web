@@ -50,6 +50,7 @@ export interface AppData {
   variants?: Array<{
     id: string;
     appStore: string;
+    publisherName?: string;
     storeUrl?: string;
     supportedControls?: string[];
     gfn?: {
@@ -336,9 +337,17 @@ export function resolveAppData(app: AppData): AppResolution {
 export function appToVariants(app: AppData): GameVariant[] {
   return app.variants?.map((variant) => {
     const supportsPersistence = supportsInGameSettingsPersistence(variant);
+    // Publisher-direct variants report appStore "None" (鳴潮's Kuro Games
+    // launcher variant). The official client labels them with the
+    // publisher; carrying "None" through made that variant unselectable
+    // and printed "None · Epic" in the details.
+    const storeKey = normalizeGameStore(variant.appStore ?? "");
+    const store = storeKey && storeKey !== "NONE"
+      ? variant.appStore
+      : (variant.publisherName ?? app.publisherName ?? variant.appStore);
     return {
       id: variant.id,
-      store: variant.appStore,
+      store,
       storeUrl: variant.storeUrl,
       supportedControls: variant.supportedControls ?? [],
       ...(supportsPersistence ? { supportsInGameSettingsPersistence: true } : {}),

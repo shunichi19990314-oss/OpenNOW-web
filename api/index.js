@@ -54251,9 +54251,11 @@ function resolveAppData(app2) {
 function appToVariants(app2) {
   return app2.variants?.map((variant) => {
     const supportsPersistence = supportsInGameSettingsPersistence(variant);
+    const storeKey = normalizeGameStore(variant.appStore ?? "");
+    const store = storeKey && storeKey !== "NONE" ? variant.appStore : variant.publisherName ?? app2.publisherName ?? variant.appStore;
     return {
       id: variant.id,
-      store: variant.appStore,
+      store,
       storeUrl: variant.storeUrl,
       supportedControls: variant.supportedControls ?? [],
       ...supportsPersistence ? { supportsInGameSettingsPersistence: true } : {},
@@ -54605,6 +54607,7 @@ async function browseCatalogUncached(input) {
       items {
         id
         title
+        publisherName
         images { KEY_ART KEY_IMAGE GAME_BOX_ART TV_BANNER HERO_IMAGE MARQUEE_HERO_IMAGE FEATURE_IMAGE GAME_LOGO SCREENSHOTS }
         variants {
           id
@@ -54881,6 +54884,7 @@ async function fetchPaginatedLibraryApps(token, vpcId, proxyUrl) {
       items {
         id
         title
+        publisherName
         images { KEY_ART KEY_IMAGE GAME_BOX_ART TV_BANNER HERO_IMAGE MARQUEE_HERO_IMAGE FEATURE_IMAGE GAME_LOGO SCREENSHOTS }
         variants {
           id

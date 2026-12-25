@@ -68,7 +68,6 @@ export function GameDetailsModal({
   const { t } = useTranslation();
   // Escape closes the dialog, like every other overlay in the app.
   useEscapeToClose(true, onClose);
-  const stores = (game.availableStores ?? []).map((store) => getStoreDisplayName(store, t));
   const storeOptions = getStoreOptions(game, selectedVariantId).map((option) => ({
     ...option,
     displayName: getStoreDisplayName(option.store, t),
@@ -180,7 +179,7 @@ export function GameDetailsModal({
             {game.developerName && <span><Gamepad2 size={14} />{t("library.developer", { developer: game.developerName })}</span>}
             {game.publisherName && <span><Check size={14} />{t("library.publisher", { publisher: game.publisherName })}</span>}
             {playerCount.length > 0 && <span><Users size={14} />{t("library.players", { players: playerCount.join(" / ") })}</span>}
-            {stores.length > 0 && <span>{stores.join(" · ")}</span>}
+            {storeOptions.length > 0 && <span>{storeOptions.map((option) => option.displayName).join(" · ")}</span>}
           </div>
           {tags.length > 0 && (
             <div className="game-details-tags">

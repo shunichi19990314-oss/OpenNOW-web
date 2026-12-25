@@ -285,6 +285,7 @@ export async function browseCatalogUncached(input: CatalogBrowseRequest): Promis
       items {
         id
         title
+        publisherName
         images { KEY_ART KEY_IMAGE GAME_BOX_ART TV_BANNER HERO_IMAGE MARQUEE_HERO_IMAGE FEATURE_IMAGE GAME_LOGO SCREENSHOTS }
         variants {
           id

@@ -69,17 +69,21 @@ describe("details modal store hand-off", () => {
     const multiStore: GameInfo = {
       ...game,
       title: "鳴潮",
+      // The real catalogue shape: the publisher-direct variant's appStore
+      // is the literal "None", next to the Epic variant.
+      publisherName: "KURO GAMES",
       variants: [
-        { id: "kuro", store: "KURO_GAMES", supportedControls: [] },
+        { id: "kuro", store: "None", supportedControls: [] },
         { id: "epic", store: "EPIC_GAMES_STORE", supportedControls: [], libraryStatus: "MANUAL" },
       ],
-      availableStores: ["KURO_GAMES", "EPIC_GAMES_STORE"],
+      availableStores: ["None", "EPIC_GAMES_STORE"],
     };
     const markup = renderToStaticMarkup(
       <GameDetailsModal {...baseProps} game={multiStore} selectedVariantId="kuro" onSelectStore={() => {}} />,
     );
     expect(markup).toContain(ja.gameDetails.storeLabel);
     expect(markup).toContain("Kuro Games");
+    expect(markup).not.toContain("None ·");
     expect(markup).toContain("Epic");
     // The owned Epic variant is badged, and Kuro is the active selection.
     expect(markup).toContain("game-details-store-owned");

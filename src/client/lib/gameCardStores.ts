@@ -20,6 +20,22 @@ function normalizeStoreOptionKey(store: string): string | null {
   return key === "NONE" ? null : key;
 }
 
+/**
+ * Publisher-direct variants arrive with `appStore: "None"` — 鳴潮's Kuro
+ * Games launcher variant is one, next to its Epic variant. Dropping them
+ * (the old behaviour) left exactly the games with a store choice showing
+ * only one store, so the choice the official client offers was unreachable.
+ * Label such a variant with the publisher, which is what the official
+ * client calls it.
+ */
+function storeLabelForVariant(game: GameInfo, variant: GameVariant): string | null {
+  if (normalizeStoreOptionKey(variant.store)) {
+    return variant.store;
+  }
+  const publisher = (game.publisherName ?? game.developerName ?? "").trim();
+  return publisher || null;
+}
+
 function getVariantForStore(variants: GameVariant[], activeVariantId?: string): GameVariant | undefined {
   const ownedVariant = variants.find((variant) => isOwnedVariant(variant));
 
@@ -36,29 +52,30 @@ function getVariantForStore(variants: GameVariant[], activeVariantId?: string): 
 
 export function getStoreOptions(game: GameInfo, selectedVariantId?: string): StoreOption[] {
   const resolvedSelectedVariantId = getResolvedSelectedVariantId(game, selectedVariantId);
-  const variantsByStore = new Map<string, GameVariant[]>();
+  const variantsByStore = new Map<string, { label: string; variants: GameVariant[] }>();
 
   for (const variant of game.variants) {
-    const storeKey = normalizeStoreOptionKey(variant.store);
-    if (!storeKey) {
+    const storeLabel = storeLabelForVariant(game, variant);
+    const storeKey = storeLabel ? normalizeStoreOptionKey(storeLabel) : null;
+    if (!storeKey || !storeLabel) {
       continue;
     }
 
     const existing = variantsByStore.get(storeKey);
     if (existing) {
-      existing.push(variant);
+      existing.variants.push(variant);
     } else {
-      variantsByStore.set(storeKey, [variant]);
+      variantsByStore.set(storeKey, { label: storeLabel, variants: [variant] });
     }
   }
 
-  return [...variantsByStore.entries()].map(([storeKey, variants]) => {
+  return [...variantsByStore.entries()].map(([storeKey, { label, variants }]) => {
     const activeVariantId = variants.find((variant) => variant.id === resolvedSelectedVariantId)?.id;
     const preferredVariant = getVariantForStore(variants, activeVariantId);
 
     return {
       storeKey,
-      store: preferredVariant?.store ?? variants[0]?.store ?? storeKey,
+      store: normalizeStoreOptionKey(preferredVariant?.store ?? "") ? (preferredVariant?.store ?? label) : label,
       variantId: preferredVariant?.id ?? variants[0]?.id ?? storeKey,
       isOwned: variants.some((variant) => isOwnedVariant(variant)),
       isActive: Boolean(activeVariantId),
