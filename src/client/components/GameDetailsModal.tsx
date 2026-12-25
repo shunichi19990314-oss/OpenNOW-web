@@ -5,6 +5,7 @@ import type { GameInfo } from "@shared/gfn";
 import { useTranslation } from "../i18n";
 import { getJapaneseGameDescription } from "../utils/localizedGameText";
 import { getStoreDisplayName } from "./GameCard";
+import { getStoreOptions } from "../lib/gameCardStores";
 import { controlLabel, genreLabel, nvidiaTechLabel, playTypeLabel } from "../lib/gfnLabels";
 import { isFreePlayGame } from "../lib/freeGames";
 import { useEscapeToClose } from "../lib/dialogKeys";
@@ -37,6 +38,16 @@ export interface GameDetailsModalProps {
   onAddToLibrary?: () => void;
   /** True while the library mutation is in flight. */
   isAddPending?: boolean;
+  /** Variant the account currently has selected for this game, if any. */
+  selectedVariantId?: string;
+  /**
+   * Switches which store's variant Play launches. A game can exist as
+   * several store variants (鳴潮: Kuro Games / Epic …) and only some of
+   * them are in the account's library, so the choice has to be reachable
+   * here — the official client puts it on the game page, and without it
+   * the only fix for a wrong-store selection was leaving OpenNOW.
+   */
+  onSelectStore?: (variantId: string) => void;
   onClose: () => void;
 }
 
@@ -49,6 +60,8 @@ export function GameDetailsModal({
   isBuyPending = false,
   onAddToLibrary,
   isAddPending = false,
+  selectedVariantId,
+  onSelectStore,
   onClose,
   lockedReason,
 }: GameDetailsModalProps): JSX.Element {
@@ -56,6 +69,10 @@ export function GameDetailsModal({
   // Escape closes the dialog, like every other overlay in the app.
   useEscapeToClose(true, onClose);
   const stores = (game.availableStores ?? []).map((store) => getStoreDisplayName(store, t));
+  const storeOptions = getStoreOptions(game, selectedVariantId).map((option) => ({
+    ...option,
+    displayName: getStoreDisplayName(option.store, t),
+  }));
   const playerCount = [game.maxLocalPlayers, game.maxOnlinePlayers].filter((value): value is number => typeof value === "number" && value > 0);
   const description = getJapaneseGameDescription(game.longDescription, game.description, t("library.descriptionUnavailable"));
   // Catalogue genres/tech arrive as English or screaming-case enums; an
@@ -108,6 +125,24 @@ export function GameDetailsModal({
                 <Play size={16} fill="currentColor" />
                 {t("app.actions.play")}
               </button>
+            )}
+            {storeOptions.length > 1 && (
+              <div className="game-details-stores" role="group" aria-label={t("gameDetails.storeLabel")}>
+                <span className="game-details-stores-label">{t("gameDetails.storeLabel")}</span>
+                {storeOptions.map((option) => (
+                  <button
+                    key={option.storeKey}
+                    type="button"
+                    className={`game-details-store${option.isActive ? " active" : ""}`}
+                    aria-pressed={option.isActive}
+                    disabled={!onSelectStore}
+                    onClick={() => onSelectStore?.(option.variantId)}
+                  >
+                    {option.displayName}
+                    {option.isOwned && <span className="game-details-store-owned">{t("gameCard.owned")}</span>}
+                  </button>
+                ))}
+              </div>
             )}
             {onAddToLibrary && (
               // Free title, not in the library yet: the add runs here, not on a

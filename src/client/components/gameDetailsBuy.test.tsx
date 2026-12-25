@@ -65,4 +65,30 @@ describe("details modal store hand-off", () => {
     expect(markup).not.toContain(ja.gameDetails.openingStore);
     expect(markup).not.toContain(ja.gameDetails.buyHint);
   });
+  it("lets the player pick which store variant Play launches", () => {
+    const multiStore: GameInfo = {
+      ...game,
+      title: "鳴潮",
+      variants: [
+        { id: "kuro", store: "KURO_GAMES", supportedControls: [] },
+        { id: "epic", store: "EPIC_GAMES_STORE", supportedControls: [], libraryStatus: "MANUAL" },
+      ],
+      availableStores: ["KURO_GAMES", "EPIC_GAMES_STORE"],
+    };
+    const markup = renderToStaticMarkup(
+      <GameDetailsModal {...baseProps} game={multiStore} selectedVariantId="kuro" onSelectStore={() => {}} />,
+    );
+    expect(markup).toContain(ja.gameDetails.storeLabel);
+    expect(markup).toContain("Kuro Games");
+    expect(markup).toContain("Epic");
+    // The owned Epic variant is badged, and Kuro is the active selection.
+    expect(markup).toContain("game-details-store-owned");
+    expect(markup).toContain(ja.gameCard.owned);
+    expect(markup.match(/game-details-store active/g)).toHaveLength(1);
+  });
+
+  it("hides the store picker for a single-store game", () => {
+    const markup = renderToStaticMarkup(<GameDetailsModal {...baseProps} onSelectStore={() => {}} />);
+    expect(markup).not.toContain("game-details-stores");
+  });
 });

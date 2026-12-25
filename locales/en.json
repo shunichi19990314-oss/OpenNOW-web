@@ -1688,7 +1688,8 @@
     "buyHint": "GeForce NOW does not sell games; purchases settle in the stores (Steam, Epic, …). This site opens the matching product page directly.",
     "addToLibrary": "Add to library",
     "addingToLibrary": "Adding…",
-    "freeHint": "This one is free to play. Nothing to buy — it can be added to your GeForce NOW library right here."
+    "freeHint": "This one is free to play. Nothing to buy — it can be added to your GeForce NOW library right here.",
+    "storeLabel": "Store"
   },
   "wifiDiagnostics": {
     "title": "Wi-Fi diagnostics",

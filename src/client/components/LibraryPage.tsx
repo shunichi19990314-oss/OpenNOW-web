@@ -923,6 +923,8 @@ export const LibraryPage = memo(function LibraryPage({
               : undefined
           }
           isAddPending={addPendingGameId === detailsGame.id}
+          selectedVariantId={selectedVariantByGameId[detailsGame.id]}
+          onSelectStore={(variantId) => onSelectGameVariant(detailsGame.id, variantId)}
           onClose={() => setDetailsGame(null)}
         />
       )}

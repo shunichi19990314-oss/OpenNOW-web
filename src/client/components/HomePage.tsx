@@ -1296,6 +1296,8 @@ export const HomePage = memo(function HomePage({
               : undefined
           }
           isAddPending={addPendingGameId === detailsGame.id}
+          selectedVariantId={selectedVariantByGameId[detailsGame.id]}
+          onSelectStore={(variantId) => onSelectGameVariant(detailsGame.id, variantId)}
           onClose={() => setDetailsGame(null)}
         />
       )}

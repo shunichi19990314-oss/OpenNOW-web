@@ -1688,7 +1688,8 @@
     "buyHint": "GeForce NOW はゲームを販売していないため、購入は各ストア（Steam / Epic など）で行います。このサイトでは該当するストアの商品ページを直接開きます。",
     "addToLibrary": "ライブラリに追加",
     "addingToLibrary": "追加しています…",
-    "freeHint": "無料でプレイできるゲームです。購入は不要で、このサイトからそのまま GeForce NOW のライブラリに追加できます。"
+    "freeHint": "無料でプレイできるゲームです。購入は不要で、このサイトからそのまま GeForce NOW のライブラリに追加できます。",
+    "storeLabel": "ストア"
   },
   "wifiDiagnostics": {
     "title": "Wi-Fi 診断",

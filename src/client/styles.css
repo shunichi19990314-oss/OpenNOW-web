@@ -3859,6 +3859,48 @@ body,
   border-color: var(--accent);
   color: var(--accent);
 }
+.game-details-stores {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.game-details-stores-label {
+  color: var(--ink-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.game-details-store {
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border-radius: var(--r-full);
+  border: 1px solid var(--panel-border-solid);
+  color: var(--ink-soft);
+  background: var(--chip);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.game-details-store.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-surface-strong);
+}
+.game-details-store:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.game-details-store-owned {
+  padding: 1px 7px;
+  border-radius: var(--r-full);
+  background: var(--accent);
+  color: var(--accent-on);
+  font-size: 0.7rem;
+  font-weight: 800;
+}
 .game-details-description {
   /* Preceded by either the action row (20px) or a note (16px + 14px); a
      definition that always applied 20px left the note glued to the text. */
